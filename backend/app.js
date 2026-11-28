@@ -8,6 +8,8 @@ const path = require('path');
 const fs = require('fs');
 const { auth, adminOnly, requireModule, requireModuleByPath } = require('./middleware/auth');
 const { securityHeaders, corsOptions } = require('./middleware/security');
+const { isConnectionError, DB_UNAVAILABLE } = require('./utils/errors');
+require('./utils/asyncRoutes');   // a route that fails outside its own error handling still answers
 
 const app = express();
 app.disable('x-powered-by');
@@ -68,6 +70,8 @@ app.use((err, req, res, next) => { // eslint-disable-line no-unused-vars
   if (err && err.type === 'entity.parse.failed') return res.status(400).json({ error: 'بيانات غير صالحة' });
   if (err && err.type === 'entity.too.large') return res.status(413).json({ error: 'حجم البيانات كبير' });
   console.error('Unhandled error:', err && err.stack ? err.stack : err);
+  if (res.headersSent) return res.destroy();
+  if (isConnectionError(err)) return res.status(503).json({ error: DB_UNAVAILABLE });
   res.status(500).json({ error: 'حدث خطأ غير متوقع في الخادم' });
 });
 

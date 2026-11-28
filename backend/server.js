@@ -60,4 +60,7 @@ async function start() {
   }
 }
 
+// last line of defence: whatever slips past a route's own error handling is recorded, and the program goes on
+process.on('unhandledRejection', (err) => console.error('Unhandled rejection:', err?.stack || err));
+
 start();

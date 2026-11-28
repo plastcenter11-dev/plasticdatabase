@@ -49,8 +49,10 @@ router.delete('/:id', async (req, res) => {
     if (used.some(n => n > 0)) {
       return res.status(400).json({ error: 'لا يمكن حذف هذا المخزن لأن له رصيدًا أو حركات أو مستندات مسجلة' });
     }
-    await Stock.destroy({ where: { warehouse_id: w.id } });
-    await w.destroy();
+    await Warehouse.sequelize.transaction(async (transaction) => {
+      await Stock.destroy({ where: { warehouse_id: w.id }, transaction });
+      await w.destroy({ transaction });
+    });
     res.json({ message: 'تم الحذف' });
   } catch (err) { res.status(errorStatus(err)).json({ error: describeError(err) }); }
 });

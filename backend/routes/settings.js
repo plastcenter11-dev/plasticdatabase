@@ -6,19 +6,7 @@ const fs = require('fs');
 const multer = require('multer');
 const os = require('os');
 
-// Auto-detect mysql/mysqldump paths
-function findMysqlBin(exe) {
-  const candidates = [
-    `C:\\Program Files\\MySQL\\MySQL Server 8.0\\bin\\${exe}`,
-    `C:\\Program Files\\MySQL\\MySQL Server 8.4\\bin\\${exe}`,
-    `C:\\Program Files\\MySQL\\MySQL Server 5.7\\bin\\${exe}`,
-    `C:\\xampp\\mysql\\bin\\${exe}`,
-    `C:\\wamp64\\bin\\mysql\\mysql8.0\\bin\\${exe}`,
-    `C:\\wamp64\\bin\\mysql\\mysql5.7\\bin\\${exe}`,
-  ];
-  for (const p of candidates) { if (fs.existsSync(p)) return p; }
-  return exe; // fallback: hope it's in PATH
-}
+const { dumpToFile, restoreDatabase } = require('../utils/dbDump');
 
 const upload = multer({ dest: os.tmpdir() });
 const { User, Employee, FinancialYear, OpeningBalance, Settings, Customer, Supplier, Stock,
@@ -145,8 +133,10 @@ router.post('/financial-years/:id/activate', async (req, res) => {
     const y = await FinancialYear.findByPk(req.params.id);
     if (!y) return res.status(404).json({ error: 'غير موجود' });
     if (y.is_closed) return res.status(400).json({ error: 'السنة مقفولة: لا يمكن تنشيطها' });
-    await FinancialYear.update({ is_active: false }, { where: {} });
-    await y.update({ is_active: true });
+    await FinancialYear.sequelize.transaction(async (transaction) => {
+      await FinancialYear.update({ is_active: false }, { where: {}, transaction });
+      await y.update({ is_active: true }, { transaction });
+    });
     res.json({ message: 'تم التنشيط' });
   } catch (err) { res.status(errorStatus(err)).json({ error: describeError(err) }); }
 });
@@ -167,8 +157,10 @@ router.post('/financial-years/:id/close', adminOnly, async (req, res) => {
     // history anyway. Closing only locks the year's documents (enforced via
     // closedYearError on every financial document route) and switches which
     // year is "active" for new documents.
-    await current.update({ is_active: false, is_closed: true });
-    await next.update({ is_active: true });
+    await FinancialYear.sequelize.transaction(async (transaction) => {
+      await current.update({ is_active: false, is_closed: true }, { transaction });
+      await next.update({ is_active: true }, { transaction });
+    });
     res.json({ message: `تم إقفال ${current.name} وتنشيط ${next.name}` });
   } catch (err) { res.status(errorStatus(err)).json({ error: describeError(err) }); }
 });
@@ -337,67 +329,29 @@ router.post('/backup/run', adminOnly, (req, res) => {
 
 router.post('/backup/restore', adminOnly, upload.single('file'), async (req, res) => {
   if (!req.file) return res.status(400).json({ error: 'لم يتم رفع أي ملف' });
-  const mysql = findMysqlBin('mysql.exe');
-  const { DB_HOST, DB_USER, DB_PASS, DB_NAME } = process.env;
-
-  const args = [
-    `--host=${DB_HOST}`,
-    `--user=${DB_USER}`,
-    `--password=${DB_PASS}`,
-    DB_NAME,
-  ];
-
-  const proc = require('child_process').spawn(mysql, args);
-  const fileStream = fs.createReadStream(req.file.path);
-  fileStream.pipe(proc.stdin);
-
-  let stderr = '';
-  proc.stderr.on('data', d => { stderr += d.toString(); });
-
-  proc.on('close', (code) => {
+  try {
+    const safety = await restoreDatabase(req.file.path);
+    res.json({ message: 'تم استعادة قاعدة البيانات بنجاح', safety_copy: path.basename(safety) });
+  } catch (err) {
+    res.status(err.status || 500).json({ error: err.status ? err.message : describeError(err) });
+  } finally {
     fs.unlink(req.file.path, () => {});
-    if (code === 0) {
-      res.json({ message: 'تم استعادة قاعدة البيانات بنجاح' });
-    } else {
-      // mysqldump prints warnings to stderr even on success — filter real errors
-      const realError = stderr.split('\n').find(l => l.toLowerCase().includes('error'));
-      if (realError) res.status(500).json({ error: realError });
-      else res.json({ message: 'تم استعادة قاعدة البيانات بنجاح' });
-    }
-  });
-
-  proc.on('error', (err) => {
-    fs.unlink(req.file.path, () => {});
-    res.status(500).json({ error: `تعذر تشغيل mysql: ${err.message}` });
-  });
+  }
 });
 
 // Backup — SQL dump via mysqldump
 router.get('/backup/sql', adminOnly, async (req, res) => {
-  const mysqldump = findMysqlBin('mysqldump.exe');
-  const { DB_HOST, DB_USER, DB_PASS, DB_NAME } = process.env;
   const date = new Date().toISOString().split('T')[0];
-  const filename = `plasticdb-backup-${date}.sql`;
-
-  res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
-  res.setHeader('Content-Type', 'application/octet-stream');
-
-  const args = [
-    `--host=${DB_HOST}`,
-    `--user=${DB_USER}`,
-    `--password=${DB_PASS}`,
-    '--single-transaction',
-    '--routines',
-    '--triggers',
-    DB_NAME,
-  ];
-
-  const proc = require('child_process').spawn(mysqldump, args);
-  proc.stdout.pipe(res);
-  proc.stderr.on('data', () => {}); // suppress warnings
-  proc.on('error', (err) => {
-    if (!res.headersSent) res.status(errorStatus(err)).json({ error: describeError(err) });
-  });
+  // made completely first: a dump that fails half way must never reach the user as a "downloaded backup"
+  const file = path.join(os.tmpdir(), `pdb-download-${process.pid}-${Date.now()}.sql`);
+  try {
+    await dumpToFile(file);
+    res.download(file, `plasticdb-backup-${date}.sql`, () => fs.unlink(file, () => {}));
+  } catch (err) {
+    fs.unlink(file, () => {});
+    console.error('Backup download failed:', err.message);
+    res.status(500).json({ error: 'تعذر عمل النسخة الاحتياطية — لم يتم تحميل أي ملف' });
+  }
 });
 
 // Backup — export all tables as JSON

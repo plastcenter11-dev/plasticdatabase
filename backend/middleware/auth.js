@@ -2,6 +2,7 @@ const jwt = require('jsonwebtoken');
 const { User } = require('../models');
 const { runWithUser } = require('../utils/audit');
 const { applyClosedView } = require('../utils/closedView');
+const { DB_UNAVAILABLE } = require('../utils/errors');
 
 // Sub-actions that mutate an existing record (as opposed to creating a new one)
 const EDIT_ACTION_RE = /(?:^|\/)(post|approve|deliver|confirm|activate|close|restore|reopen)(?:\/|$)/;
@@ -12,8 +13,11 @@ const CORRECT_RE = /(?:^|\/)correct(?:\/|$)/;
 async function auth(req, res, next) {
   const token = req.header('Authorization')?.replace('Bearer ', '');
   if (!token) return res.status(401).json({ error: 'غير مصرح' });
+  let decoded;
+  try { decoded = jwt.verify(token, process.env.JWT_SECRET); }
+  catch { return res.status(401).json({ error: 'توكن غير صالح' }); }
+  // from here a failure is the database's, not the sign-in's: a 401 would sign everybody out
   try {
-    const decoded = jwt.verify(token, process.env.JWT_SECRET);
     const user = await User.findByPk(decoded.id);
     if (!user || !user.is_active) return res.status(401).json({ error: 'المستخدم غير نشط' });
     // a password change ends every session that was signed in before it
@@ -23,11 +27,12 @@ async function auth(req, res, next) {
     req.user = { id: user.id, username: user.username, role: user.role, permissions: user.permissions || {} };
     // a user who may not see closed financial years never receives their rows (see utils/closedView.js)
     await applyClosedView(req, res);
-    // everything the request does from here on is attributed to this user in the audit log
-    return runWithUser({ user: req.user, ip: req.ip, method: req.method, path: (req.originalUrl || '').split('?')[0] }, next);
-  } catch {
-    res.status(401).json({ error: 'توكن غير صالح' });
+  } catch (err) {
+    console.error('Sign-in check failed:', err.message);
+    return res.status(503).json({ error: DB_UNAVAILABLE });
   }
+  // everything the request does from here on is attributed to this user in the audit log
+  return runWithUser({ user: req.user, ip: req.ip, method: req.method, path: (req.originalUrl || '').split('?')[0] }, next);
 }
 
 function adminOnly(req, res, next) {

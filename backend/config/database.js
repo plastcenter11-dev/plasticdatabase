@@ -1,4 +1,5 @@
 const { Sequelize } = require('sequelize');
+require('../utils/safeRollback');   // a failing rollback must never end the program
 require('dotenv').config();
 
 const sequelize = new Sequelize(

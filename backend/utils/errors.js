@@ -18,8 +18,20 @@ const label = (path) => {
   return FIELD_LABELS[key] || key;
 };
 
+const DB_UNAVAILABLE = 'قاعدة البيانات غير متاحة حالياً، حاول تاني بعد لحظات';
+const LOST_CODES = new Set(['PROTOCOL_CONNECTION_LOST', 'ECONNRESET', 'ECONNREFUSED', 'ETIMEDOUT', 'EPIPE', 'ER_SERVER_SHUTDOWN', 'ER_QUERY_INTERRUPTED']);
+
+// the database could not be reached, or the connection broke: nothing is wrong with the request itself
+function isConnectionError(err) {
+  if (!err) return false;
+  if (/^Sequelize(Connection|HostNot|AccessDenied|InvalidConnection)\w*Error$/.test(err.name || '')) return true;
+  const code = err.parent?.code || err.original?.code || err.code;
+  return LOST_CODES.has(code) || /closed state|Connection lost|server has gone away/i.test(err.message || '');
+}
+
 function describeError(err) {
   if (!err) return 'خطأ';
+  if (isConnectionError(err)) { console.error('Database unavailable:', err.message); return DB_UNAVAILABLE; }
   const first = err.errors && err.errors[0];
   switch (err.name) {
     case 'SequelizeUniqueConstraintError': {
@@ -48,7 +60,8 @@ function describeError(err) {
 // bad input is the caller's to fix (400); anything else is a real server error
 function errorStatus(err) {
   if (err && Number.isInteger(err.status)) return err.status;
+  if (isConnectionError(err)) return 503;
   return err && (err.name === 'SequelizeUniqueConstraintError' || err.name === 'SequelizeValidationError') ? 400 : 500;
 }
 
-module.exports = { describeError, errorStatus };
+module.exports = { describeError, errorStatus, isConnectionError, DB_UNAVAILABLE };

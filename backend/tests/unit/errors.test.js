@@ -1,4 +1,4 @@
-const { describeError, errorStatus } = require('../../utils/errors');
+const { describeError, errorStatus, isConnectionError, DB_UNAVAILABLE } = require('../../utils/errors');
 
 const unique = (path, value) => ({ name: 'SequelizeUniqueConstraintError', message: 'Validation error', errors: [{ path, value }], fields: { [path]: value } });
 
@@ -31,6 +31,26 @@ describe('describeError', () => {
   test('anything else keeps its own message', () => {
     expect(describeError(new Error('boom'))).toBe('boom');
     expect(describeError(null)).toBe('خطأ');
+  });
+});
+
+describe('a lost or unreachable database', () => {
+  test.each([
+    { name: 'SequelizeConnectionRefusedError' },
+    { name: 'SequelizeConnectionAcquireTimeoutError' },
+    { name: 'SequelizeDatabaseError', parent: { code: 'PROTOCOL_CONNECTION_LOST' } },
+    { name: 'Error', message: "Can't add new command when connection is in closed state" },
+  ])('is a 503 with a plain message: %o', (err) => {
+    jest.spyOn(console, 'error').mockImplementation(() => {});
+    expect(errorStatus(err)).toBe(503);
+    expect(describeError(err)).toBe(DB_UNAVAILABLE);
+    console.error.mockRestore();
+  });
+
+  test('ordinary failures are not taken for it', () => {
+    expect(isConnectionError(new Error('boom'))).toBe(false);
+    expect(isConnectionError({ name: 'SequelizeDatabaseError', parent: { code: 'ER_BAD_FIELD_ERROR' } })).toBe(false);
+    expect(isConnectionError(unique('invoice_no', '1'))).toBe(false);
   });
 });
 
