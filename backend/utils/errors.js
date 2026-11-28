@@ -29,9 +29,14 @@ function isConnectionError(err) {
   return LOST_CODES.has(code) || /closed state|Connection lost|server has gone away/i.test(err.message || '');
 }
 
+// two saves got in each other's way in the database: nothing was saved, and trying again works
+const CONFLICT = 'حصل تعارض مع حفظ آخر في نفس اللحظة، حاول مرة أخرى';
+const isLockConflict = (err) => ['ER_LOCK_DEADLOCK', 'ER_LOCK_WAIT_TIMEOUT'].includes(err?.parent?.code || err?.original?.code || err?.code);
+
 function describeError(err) {
   if (!err) return 'خطأ';
   if (isConnectionError(err)) { console.error('Database unavailable:', err.message); return DB_UNAVAILABLE; }
+  if (isLockConflict(err)) { console.error('Lock conflict:', err.message); return CONFLICT; }
   const first = err.errors && err.errors[0];
   switch (err.name) {
     case 'SequelizeUniqueConstraintError': {
@@ -61,7 +66,8 @@ function describeError(err) {
 function errorStatus(err) {
   if (err && Number.isInteger(err.status)) return err.status;
   if (isConnectionError(err)) return 503;
+  if (isLockConflict(err)) return 409;
   return err && (err.name === 'SequelizeUniqueConstraintError' || err.name === 'SequelizeValidationError') ? 400 : 500;
 }
 
-module.exports = { describeError, errorStatus, isConnectionError, DB_UNAVAILABLE };
+module.exports = { describeError, errorStatus, isConnectionError, DB_UNAVAILABLE, CONFLICT };

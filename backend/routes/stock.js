@@ -1,5 +1,6 @@
 const router = require('express').Router();
 const { describeError, errorStatus } = require('../utils/errors');
+const { writeTransaction } = require('../utils/writeTransaction');
 const { Op } = require('sequelize');
 const { clean } = require('../utils/clean');
 const { lockStock } = require('../utils/stockOps');
@@ -46,7 +47,7 @@ async function nonStockItemError(item_ids, t) {
 }
 
 router.post('/adjustments', async (req, res) => {
-  const t = await sequelize.transaction();
+  const t = await writeTransaction();
   try {
     if (await refuseClosed(res, t, req.body.date)) return;
     const { item_id, quantity, weight, movement_type } = req.body;
@@ -72,7 +73,7 @@ router.post('/adjustments', async (req, res) => {
 });
 
 router.put('/adjustments/:id', async (req, res) => {
-  const t = await sequelize.transaction();
+  const t = await writeTransaction();
   try {
     const old = await StockMovement.findByPk(req.params.id, { transaction: t });
     if (!old) { await t.rollback(); return res.status(404).json({ error: 'غير موجود' }); }
@@ -118,7 +119,7 @@ router.put('/adjustments/:id', async (req, res) => {
 });
 
 router.delete('/adjustments/:id', async (req, res) => {
-  const t = await sequelize.transaction();
+  const t = await writeTransaction();
   try {
     const m = await StockMovement.findByPk(req.params.id, { transaction: t });
     if (!m) { await t.rollback(); return res.status(404).json({ error: 'غير موجود' }); }
@@ -217,7 +218,7 @@ router.get('/transfers', async (req, res) => {
 });
 
 router.post('/transfers', async (req, res) => {
-  const t = await sequelize.transaction();
+  const t = await writeTransaction();
   try {
     const { items, ...data } = req.body;
     if (await refuseClosed(res, t, data.date)) return;
@@ -231,7 +232,7 @@ router.post('/transfers', async (req, res) => {
 });
 
 router.post('/transfers/:id/confirm', async (req, res) => {
-  const t = await sequelize.transaction();
+  const t = await writeTransaction();
   try {
     const transfer = await WarehouseTransfer.findByPk(req.params.id, {
       include: [
@@ -298,7 +299,7 @@ router.get('/assemblies', async (req, res) => {
 });
 
 router.post('/assemblies', async (req, res) => {
-  const t = await sequelize.transaction();
+  const t = await writeTransaction();
   try {
     if (await refuseClosed(res, t, req.body.date)) return;
     const { components, ...data } = req.body;
@@ -378,7 +379,7 @@ async function reverseAssembly(assembly, components, t) {
 }
 
 router.put('/assemblies/:id', async (req, res) => {
-  const t = await sequelize.transaction();
+  const t = await writeTransaction();
   try {
     const assembly = await ItemAssembly.findByPk(req.params.id, { include: [{ model: ItemAssemblyComponent, as: 'components' }], transaction: t });
     if (!assembly) { await t.rollback(); return res.status(404).json({ error: 'غير موجود' }); }
@@ -434,7 +435,7 @@ router.put('/assemblies/:id', async (req, res) => {
 });
 
 router.delete('/assemblies/:id', async (req, res) => {
-  const t = await sequelize.transaction();
+  const t = await writeTransaction();
   try {
     const assembly = await ItemAssembly.findByPk(req.params.id, { include: [{ model: ItemAssemblyComponent, as: 'components' }], transaction: t });
     if (!assembly) { await t.rollback(); return res.status(404).json({ error: 'غير موجود' }); }

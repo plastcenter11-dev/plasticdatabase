@@ -1,5 +1,6 @@
 const router = require('express').Router();
 const { describeError, errorStatus } = require('../utils/errors');
+const { writeTransaction } = require('../utils/writeTransaction');
 const { DeliveryNote, DeliveryNoteItem, Customer, Item, SalesInvoice, SalesInvoiceItem, Stock, StockMovement, CashReceipt, Check, sequelize } = require('../models');
 const { closedYearError } = require('../utils/financialYear');
 const { QueryTypes } = require('sequelize');
@@ -46,7 +47,7 @@ router.get('/:id', async (req, res) => {
 });
 
 router.post('/', async (req, res) => {
-  const t = await sequelize.transaction();
+  const t = await writeTransaction();
   try {
     const { items } = req.body;
     const data = clean(DeliveryNote, req.body, ['status', 'invoice_no', 'note_no']);
@@ -61,7 +62,7 @@ router.post('/', async (req, res) => {
 });
 
 router.put('/:id', async (req, res) => {
-  const t = await sequelize.transaction();
+  const t = await writeTransaction();
   try {
     const note = await DeliveryNote.findByPk(req.params.id, { transaction: t });
     if (!note) { await t.rollback(); return res.status(404).json({ error: 'غير موجود' }); }
@@ -82,7 +83,7 @@ router.put('/:id', async (req, res) => {
 });
 
 router.post('/:id/deliver', async (req, res) => {
-  const t = await sequelize.transaction();
+  const t = await writeTransaction();
   try {
     // Lock the row to prevent race conditions
     const note = await DeliveryNote.findByPk(req.params.id, {

@@ -10,6 +10,8 @@ import { HEADER_SELECT } from '../utils/tableUi';
 import { MdAdd, MdEdit, MdDelete, MdSearch } from 'react-icons/md';
 import api from '../api/axios';
 import { useAuth } from '../hooks/useAuth';
+import usePaged from '../hooks/usePaged';
+import Pager from '../components/Pager';
 
 const emptyForm = { code: '', name: '', category_id: '', type_id: '', unit: 'كيلو', purchase_price: '', reorder_level: '', width: '', is_stockable: true };
 
@@ -106,6 +108,7 @@ export default function ItemsPage() {
     }
   };
   const filtered = sortRows(matched, sortKey, sortDir, sortVal);
+  const paged = usePaged(filtered, [search, filterCat, itemFilter, typeFilter, unitFilter, sortKey, sortDir]);
 
   return (
     <div className="space-y-5">
@@ -143,7 +146,7 @@ export default function ItemsPage() {
           </thead>
           <tbody>
             {filtered.length === 0 && <tr><td colSpan={8} className="text-center py-8 text-gray-400">لا توجد أصناف</td></tr>}
-            {filtered.map(item => (
+            {paged.rows.map(item => (
               <tr key={item.id}>
                 <td className="font-mono text-xs text-gray-500">{item.code}</td>
                 <td className="font-medium">
@@ -165,6 +168,7 @@ export default function ItemsPage() {
             ))}
           </tbody>
         </table>
+        <Pager paged={paged} noun="صنف" />
         </div>
         <p className="text-sm text-gray-400 mt-3">إجمالي: {filtered.length} صنف</p>
       </div>

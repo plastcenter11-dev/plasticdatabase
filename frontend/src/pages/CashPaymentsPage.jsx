@@ -8,6 +8,8 @@ import { MdAdd, MdDelete, MdSearch } from 'react-icons/md';
 import api from '../api/axios';
 import { useAuth } from '../hooks/useAuth';
 import { todayStr } from '../utils/today';
+import usePaged from '../hooks/usePaged';
+import Pager from '../components/Pager';
 
 const today = () => todayStr();
 const emptyForm = () => ({ party_type: 'supplier', supplier_id: '', customer_id: '', amount: '', payment_method: 'نقدي', date: today(), notes: '' });
@@ -38,6 +40,7 @@ export default function CashPaymentsPage() {
     if (!search) return true;
     return p.payment_no?.includes(search) || p.Supplier?.name?.includes(search) || p.Customer?.name?.includes(search);
   });
+  const paged = usePaged(filtered, search);
 
   const totalAmount = payments.reduce((s, p) => s + Number(p.amount), 0);
   const toCustomer = form.party_type === 'customer';
@@ -91,7 +94,7 @@ export default function CashPaymentsPage() {
           <thead><tr><th>رقم الإيصال</th><th>التاريخ</th><th>المورد / العميل</th><th>المبلغ</th><th>طريقة الدفع</th><th>ملاحظات</th><th>إجراءات</th></tr></thead>
           <tbody>
             {filtered.length === 0 && <tr><td colSpan={7} className="text-center py-8 text-gray-400">لا توجد مدفوعات</td></tr>}
-            {filtered.map(p => (
+            {paged.rows.map(p => (
               <tr key={p.id}>
                 <td className="font-mono text-sm">{p.payment_no}</td>
                 <td>{p.date}</td>
@@ -108,6 +111,7 @@ export default function CashPaymentsPage() {
             ))}
           </tbody>
         </table>
+        <Pager paged={paged} noun="دفعة" />
       </div>
 
       {showModal && (

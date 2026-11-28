@@ -11,6 +11,8 @@ import { useAuth } from '../hooks/useAuth';
 import { effectiveUnitNet } from '../utils/returnCalc';
 import { round2 } from '../utils/invoiceCalc';
 import { todayStr } from '../utils/today';
+import usePaged from '../hooks/usePaged';
+import Pager from '../components/Pager';
 
 const emptyItem = { item_id: '', name: '', quantity: '', weight: '', price: '', discount: 0, total: 0 };
 
@@ -39,6 +41,7 @@ export default function PurchaseReturnsPage() {
     if (!search) return true;
     return r.return_no?.includes(search) || r.Supplier?.name?.includes(search);
   });
+  const paged = usePaged(filtered, search);
 
   const handleSupplierChange = async (supplierId) => {
     setForm({ ...form, supplier_id: supplierId, invoice_id: '', items: [{ ...emptyItem }], invoice_tax_rate: 0, invoice_discount: 0, invoice_subtotal: 0 });
@@ -175,7 +178,7 @@ export default function PurchaseReturnsPage() {
             <thead><tr><th style={{width:'28px'}}></th><th>رقم المرتجع</th><th>التاريخ</th><th>المورد</th><th>الفاتورة</th><th>الإجمالي</th><th>السبب</th><th>إجراءات</th></tr></thead>
             <tbody>
               {filtered.length === 0 && <tr><td colSpan={8} className="text-center py-8 text-gray-400">لا توجد مرتجعات</td></tr>}
-              {filtered.map(r => [
+              {paged.rows.map(r => [
                 <tr key={r.id} className="cursor-pointer hover:bg-gray-50" onClick={() => setExpanded(prev => { const n = new Set(prev); n.has(r.id) ? n.delete(r.id) : n.add(r.id); return n; })}>
                   <td className="text-center text-gray-400">{expanded.has(r.id) ? <MdKeyboardArrowDown size={18} /> : <MdKeyboardArrowLeft size={18} />}</td>
                   <td className="font-mono text-sm">{r.return_no}</td>
@@ -213,6 +216,7 @@ export default function PurchaseReturnsPage() {
               ])}
             </tbody>
           </table>
+          <Pager paged={paged} noun="مرتجع" />
         </div>
       </div>
 

@@ -1,5 +1,6 @@
 const router = require('express').Router();
 const { describeError, errorStatus } = require('../utils/errors');
+const { writeTransaction } = require('../utils/writeTransaction');
 const { CashReceipt, CashPayment, Check, Expense, OtherIncome, Customer, Supplier, SalesInvoice, PurchaseInvoice, sequelize } = require('../models');
 const { Op } = require('sequelize');
 const { closedYearError } = require('../utils/financialYear');
@@ -42,7 +43,7 @@ router.get('/cash-receipts', async (req, res) => {
 router.post('/cash-receipts', async (req, res) => {
   if (rejectBadAmount(req, res)) return;
   if (!req.body.customer_id) return res.status(400).json({ error: 'العميل مطلوب' });
-  const t = await sequelize.transaction();
+  const t = await writeTransaction();
   try {
     const closedErr = await closedYearError(req.body.date, t);
     if (closedErr) { await t.rollback(); return res.status(400).json({ error: closedErr }); }
@@ -55,7 +56,7 @@ router.post('/cash-receipts', async (req, res) => {
 });
 
 router.delete('/cash-receipts/:id', async (req, res) => {
-  const t = await sequelize.transaction();
+  const t = await writeTransaction();
   try {
     // locked: deleting the same receipt twice at once must not reverse its balance twice
     const r = await CashReceipt.findByPk(req.params.id, { transaction: t, lock: t.LOCK.UPDATE });
@@ -82,7 +83,7 @@ router.post('/cash-payments', async (req, res) => {
   const toSupplier = req.body.supplier_id || null;
   const toCustomer = req.body.customer_id || null;
   if (!!toSupplier === !!toCustomer) return res.status(400).json({ error: 'اختر مورد أو عميل (واحد فقط)' });
-  const t = await sequelize.transaction();
+  const t = await writeTransaction();
   try {
     const closedErr = await closedYearError(req.body.date, t);
     if (closedErr) { await t.rollback(); return res.status(400).json({ error: closedErr }); }
@@ -98,7 +99,7 @@ router.post('/cash-payments', async (req, res) => {
 });
 
 router.delete('/cash-payments/:id', async (req, res) => {
-  const t = await sequelize.transaction();
+  const t = await writeTransaction();
   try {
     const p = await CashPayment.findByPk(req.params.id, { transaction: t, lock: t.LOCK.UPDATE });
     if (!p) { await t.rollback(); return res.status(404).json({ error: 'غير موجود' }); }
@@ -126,7 +127,7 @@ router.get('/checks', async (req, res) => {
 
 router.post('/checks', async (req, res) => {
   if (rejectBadAmount(req, res)) return;
-  const t = await sequelize.transaction();
+  const t = await writeTransaction();
   try {
     const closedErr = await closedYearError(req.body.date, t);
     if (closedErr) { await t.rollback(); return res.status(400).json({ error: closedErr }); }
@@ -139,7 +140,7 @@ router.post('/checks', async (req, res) => {
 });
 
 router.put('/checks/:id', async (req, res) => {
-  const t = await sequelize.transaction();
+  const t = await writeTransaction();
   try {
     const c = await Check.findByPk(req.params.id, { transaction: t, lock: t.LOCK.UPDATE });
     if (!c) { await t.rollback(); return res.status(404).json({ error: 'غير موجود' }); }
@@ -167,7 +168,7 @@ router.put('/checks/:id', async (req, res) => {
 });
 
 router.delete('/checks/:id', async (req, res) => {
-  const t = await sequelize.transaction();
+  const t = await writeTransaction();
   try {
     const c = await Check.findByPk(req.params.id, { transaction: t, lock: t.LOCK.UPDATE });
     if (!c) { await t.rollback(); return res.status(404).json({ error: 'غير موجود' }); }

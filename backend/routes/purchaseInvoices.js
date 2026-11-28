@@ -1,5 +1,6 @@
 const router = require('express').Router();
 const { describeError, errorStatus } = require('../utils/errors');
+const { writeTransaction } = require('../utils/writeTransaction');
 const { PurchaseInvoice, PurchaseInvoiceItem, Supplier, Item, Stock, StockMovement, CashPayment, sequelize } = require('../models');
 const { listInvoices } = require('../utils/invoiceList');
 const { invoiceNumberError, approvalError } = require('../utils/invoiceRules');
@@ -31,7 +32,7 @@ router.get('/:id', async (req, res) => {
 });
 
 router.post('/', async (req, res) => {
-  const t = await sequelize.transaction();
+  const t = await writeTransaction();
   try {
     const data = clean(PurchaseInvoice, req.body, PROTECTED);
     const calc = computeInvoice(req.body.items, data);
@@ -53,7 +54,7 @@ router.post('/', async (req, res) => {
 });
 
 router.put('/:id', async (req, res) => {
-  const t = await sequelize.transaction();
+  const t = await writeTransaction();
   try {
     const inv = await PurchaseInvoice.findByPk(req.params.id, { transaction: t });
     if (!inv) { await t.rollback(); return res.status(404).json({ error: 'غير موجود' }); }
@@ -80,7 +81,7 @@ router.put('/:id', async (req, res) => {
 
 // date and line prices of a POSTED invoice (needs the 'correct' permission: see middleware/auth.js)
 router.post('/:id/correct', async (req, res) => {
-  const t = await sequelize.transaction();
+  const t = await writeTransaction();
   try {
     const inv = await correctPostedInvoice('purchase', req.params.id, req.body, t);
     await t.commit();
@@ -100,7 +101,7 @@ router.post('/:id/approve', async (req, res) => {
 });
 
 router.post('/:id/post', async (req, res) => {
-  const t = await sequelize.transaction();
+  const t = await writeTransaction();
   try {
     // the invoice row is locked first: two postings of the same invoice cannot both go through
     const locked = await PurchaseInvoice.findByPk(req.params.id, { transaction: t, lock: t.LOCK.UPDATE });

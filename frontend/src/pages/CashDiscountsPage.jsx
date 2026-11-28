@@ -7,6 +7,8 @@ import { MdAdd, MdDelete } from 'react-icons/md';
 import api from '../api/axios';
 import { useAuth } from '../hooks/useAuth';
 import { todayStr } from '../utils/today';
+import usePaged from '../hooks/usePaged';
+import Pager from '../components/Pager';
 
 const today = () => todayStr();
 const emptyForm = { party_id: '', amount: '', date: today(), notes: '' };
@@ -34,6 +36,7 @@ export default function CashDiscountsPage() {
     } catch { toast.error('خطأ في تحميل البيانات'); }
   };
   useEffect(() => { loadData(); }, [kind?.key]);
+  const paged = usePaged(rows, kind?.key);
   if (!kind) return null;
 
   const party = parties.find(p => p.id === Number(form.party_id));
@@ -79,7 +82,7 @@ export default function CashDiscountsPage() {
           <thead><tr><th>الرقم</th><th>التاريخ</th><th>{kind.key === 'customer' ? 'العميل' : 'المورد'}</th><th>المبلغ</th><th>ملاحظات</th><th>إجراءات</th></tr></thead>
           <tbody>
             {rows.length === 0 && <tr><td colSpan={6} className="text-center py-8 text-gray-400">لا توجد خصومات</td></tr>}
-            {rows.map(r => (
+            {paged.rows.map(r => (
               <tr key={r.id}>
                 <td className="font-mono text-sm">{r[kind.no]}</td>
                 <td>{r.date}</td>
@@ -91,6 +94,7 @@ export default function CashDiscountsPage() {
             ))}
           </tbody>
         </table>
+        <Pager paged={paged} noun="خصم" />
       </div>
 
       {showModal && (

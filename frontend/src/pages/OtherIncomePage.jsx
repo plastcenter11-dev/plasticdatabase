@@ -7,6 +7,8 @@ import { MdAdd, MdDelete, MdSearch } from 'react-icons/md';
 import api from '../api/axios';
 import { useAuth } from '../hooks/useAuth';
 import { todayStr } from '../utils/today';
+import usePaged from '../hooks/usePaged';
+import Pager from '../components/Pager';
 
 const incomeCategories = ['إيرادات متنوعة', 'بيع مخلفات', 'إيجار', 'أخرى'];
 const emptyForm = { date: todayStr(), description: '', amount: '', category: 'أخرى' };
@@ -26,6 +28,7 @@ export default function OtherIncomePage() {
   useAutoRefresh(loadData);
 
   const filtered = income.filter(i => !search || i.description.includes(search));
+  const paged = usePaged(filtered, search);
   const totalIncome = filtered.reduce((s, i) => s + Number(i.amount), 0);
 
   // an empty screen for a new record (the "new" button, and again after each new record is saved)
@@ -69,9 +72,9 @@ export default function OtherIncomePage() {
           <thead><tr><th>#</th><th>التاريخ</th><th>الوصف</th><th>التصنيف</th><th>المبلغ</th><th>إجراءات</th></tr></thead>
           <tbody>
             {filtered.length === 0 && <tr><td colSpan={6} className="text-center py-8 text-gray-400">لا توجد إيرادات</td></tr>}
-            {filtered.map((inc, i) => (
+            {paged.rows.map((inc, i) => (
               <tr key={inc.id}>
-                <td className="text-gray-400">{i + 1}</td>
+                <td className="text-gray-400">{paged.start + i + 1}</td>
                 <td>{inc.date}</td>
                 <td className="font-medium">{inc.description}</td>
                 <td><span className="badge badge-green">{inc.category}</span></td>
@@ -81,6 +84,7 @@ export default function OtherIncomePage() {
             ))}
           </tbody>
         </table>
+        <Pager paged={paged} noun="إيراد" />
       </div>
 
       {showModal && (

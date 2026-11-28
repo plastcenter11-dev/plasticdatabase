@@ -10,6 +10,8 @@ import api from '../api/axios';
 import { shortageWarnings, negativeWarnings, withoutMovement, confirmWarnings } from '../utils/stockWarnings';
 import { useAuth } from '../hooks/useAuth';
 import { todayStr } from '../utils/today';
+import usePaged from '../hooks/usePaged';
+import Pager from '../components/Pager';
 
 const emptyForm = { movement_type: 'إضافة', warehouse_id: '', item_id: '', quantity: '', weight: '', unit_price: '', date: todayStr(), description: '' };
 
@@ -51,6 +53,7 @@ export default function StockAdjustmentsPage() {
     const matchType = pageType ? a.movement_type === pageType : (!filterType || a.movement_type === filterType);
     return matchSearch && matchType;
   });
+  const paged = usePaged(filtered, [search, filterType, pageType]);
 
   const typeBadge = (t) => {
     if (t === 'إضافة') return <span className="badge badge-green">إضافة</span>;
@@ -128,7 +131,7 @@ export default function StockAdjustmentsPage() {
             <thead><tr><th>التاريخ</th><th>النوع</th><th>المخزن</th><th>الصنف</th><th>الوزن (كجم)</th><th>العدد</th><th>سعر الوحدة</th><th>الوصف</th><th>إجراءات</th></tr></thead>
             <tbody>
               {filtered.length === 0 && <tr><td colSpan={9} className="text-center py-8 text-gray-400">لا توجد حركات</td></tr>}
-              {filtered.map(a => (
+              {paged.rows.map(a => (
                 <tr key={a.id}>
                   <td>{a.date}</td>
                   <td>{typeBadge(a.movement_type)}</td>
@@ -146,6 +149,7 @@ export default function StockAdjustmentsPage() {
               ))}
             </tbody>
           </table>
+          <Pager paged={paged} noun="حركة" />
         </div>
       </div>
 

@@ -8,6 +8,8 @@ import { MdAdd, MdDelete, MdSearch } from 'react-icons/md';
 import api from '../api/axios';
 import { useAuth } from '../hooks/useAuth';
 import { todayStr } from '../utils/today';
+import usePaged from '../hooks/usePaged';
+import Pager from '../components/Pager';
 
 const emptyForm = { customer_id: '', amount: '', payment_method: 'نقدي', date: todayStr(), notes: '' };
 
@@ -32,6 +34,7 @@ export default function CashReceiptsPage() {
     if (!search) return true;
     return r.receipt_no?.includes(search) || r.Customer?.name?.includes(search);
   });
+  const paged = usePaged(filtered, search);
 
   const totalAmount = receipts.reduce((s, r) => s + Number(r.amount), 0);
   const selectedCustomer = customers.find(c => c.id === Number(form.customer_id));
@@ -79,7 +82,7 @@ export default function CashReceiptsPage() {
           <thead><tr><th>رقم الإيصال</th><th>التاريخ</th><th>العميل</th><th>المبلغ</th><th>طريقة الدفع</th><th>ملاحظات</th><th>إجراءات</th></tr></thead>
           <tbody>
             {filtered.length === 0 && <tr><td colSpan={7} className="text-center py-8 text-gray-400">لا توجد تحصيلات</td></tr>}
-            {filtered.map(r => (
+            {paged.rows.map(r => (
               <tr key={r.id}>
                 <td className="font-mono text-sm">{r.receipt_no}</td>
                 <td>{r.date}</td>
@@ -92,6 +95,7 @@ export default function CashReceiptsPage() {
             ))}
           </tbody>
         </table>
+        <Pager paged={paged} noun="تحصيل" />
       </div>
 
       {showModal && (

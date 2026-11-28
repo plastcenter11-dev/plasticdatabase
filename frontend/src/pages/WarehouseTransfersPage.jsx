@@ -9,6 +9,8 @@ import api from '../api/axios';
 import { shortageWarnings, negativeWarnings, confirmWarnings } from '../utils/stockWarnings';
 import { useAuth } from '../hooks/useAuth';
 import { todayStr } from '../utils/today';
+import usePaged from '../hooks/usePaged';
+import Pager from '../components/Pager';
 
 export default function WarehouseTransfersPage() {
   const { can } = useAuth();
@@ -27,6 +29,7 @@ export default function WarehouseTransfersPage() {
   };
   useEffect(() => { loadData(); }, []);
   useAutoRefresh(loadData);
+  const paged = usePaged(transfers, '');
 
   // Available quantity/weight for an item in the currently-selected source
   // warehouse, so the person filling the transfer knows what they can move.
@@ -89,7 +92,7 @@ export default function WarehouseTransfersPage() {
           <thead><tr><th>التاريخ</th><th>من مخزن</th><th>إلى مخزن</th><th>الأصناف</th><th>الحالة</th><th>إجراءات</th></tr></thead>
           <tbody>
             {transfers.length === 0 && <tr><td colSpan={6} className="text-center py-8 text-gray-400">لا توجد تحويلات</td></tr>}
-            {transfers.map(t => (
+            {paged.rows.map(t => (
               <tr key={t.id}>
                 <td>{t.date}</td>
                 <td className="font-medium">{t.fromWarehouse?.name || '-'}</td>
@@ -105,6 +108,7 @@ export default function WarehouseTransfersPage() {
             ))}
           </tbody>
         </table>
+        <Pager paged={paged} noun="تحويل" />
       </div>
 
       {showModal && (

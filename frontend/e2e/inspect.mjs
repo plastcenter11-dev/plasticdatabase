@@ -19,7 +19,7 @@ const [route, button] = process.argv.slice(2);
 const chrome = ['C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe', 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe'].find(p => fs.existsSync(p));
 const browser = await puppeteer.launch({ executablePath: chrome, headless: true, args: ['--no-sandbox'], defaultViewport: { width: 1500, height: 1000 } });
 const page = await browser.newPage();
-await page.evaluateOnNewDocument((t) => { localStorage.setItem('token', t); localStorage.setItem('user', JSON.stringify({ id: 1, username: 'admin', role: 'admin', permissions: {} })); }, token);
+await page.evaluateOnNewDocument((t) => { sessionStorage.setItem('token', t); sessionStorage.setItem('user', JSON.stringify({ id: 1, username: 'admin', role: 'admin', permissions: {} })); }, token);
 await goto(page, process.env.BASE_URL || 'http://localhost:5174', route);
 if (button) await clickText(page, button);
 await sleep(500);

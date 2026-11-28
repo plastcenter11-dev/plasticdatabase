@@ -5,6 +5,8 @@ import { MdSearch, MdPrint, MdBarChart, MdViewColumn } from 'react-icons/md';
 import api from '../api/axios';
 import SearchableSelect from '../components/SearchableSelect';
 import SortButton from '../components/SortButton';
+import usePaged from '../hooks/usePaged';
+import Pager from '../components/Pager';
 
 const COLUMNS = [
   { key: 'code', label: 'الكود' },
@@ -199,6 +201,11 @@ export default function WarehouseItemsPage() {
     displayRows = groups.flatMap(g => g.rows.map((r, i) => ({ ...r, isFirst: i === 0, rowSpan: i === 0 ? g.rows.length : 0 })));
   }
 
+  // pages of whole items (one item can be several rows, one per warehouse)
+  const itemGroups = [];
+  displayRows.forEach(r => { if (r.isFirst || !itemGroups.length) itemGroups.push([r]); else itemGroups[itemGroups.length - 1].push(r); });
+  const paged = usePaged(itemGroups, [search, warehouseFilter, categoryFilter, typeFilter, itemFilter, qtyFilter, weightFilter, widthFilter, sortKey, sortDir]);
+
   const printCols = COLUMNS.filter(c => isVisible(c.key) && c.key !== 'sale_price');
   const printCellFor = (item, key) => {
     switch (key) {
@@ -325,7 +332,7 @@ export default function WarehouseItemsPage() {
             {displayRows.length === 0 && (
               <tr><td colSpan={visibleCount} className="text-center py-10 text-gray-400">لا توجد بيانات</td></tr>
             )}
-            {displayRows.map((item) => (
+            {paged.rows.flat().map((item) => (
               <tr key={item.key} className={item.qty < 0 ? 'bg-red-50' : ''}>
                 {isVisible('code') && item.isFirst && <td className="font-mono text-sm text-gray-500" rowSpan={item.rowSpan}>{item.item_code}</td>}
                 {isVisible('name') && item.isFirst && <td className="font-medium" rowSpan={item.rowSpan}>{item.item_name}</td>}
@@ -382,6 +389,7 @@ export default function WarehouseItemsPage() {
             );
           })()}
         </table>
+        <Pager paged={paged} noun="صنف" />
       </div>
     </div>
   );

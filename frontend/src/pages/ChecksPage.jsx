@@ -9,6 +9,8 @@ import { MdAdd, MdDelete, MdSearch, MdCheckCircle, MdCancel, MdShoppingCart } fr
 import api from '../api/axios';
 import { useAuth } from '../hooks/useAuth';
 import { todayStr } from '../utils/today';
+import usePaged from '../hooks/usePaged';
+import Pager from '../components/Pager';
 
 const makeEmptyForm = (partyType) => ({ check_no: '', party_type: partyType, party_id: '', amount: '', due_date: '', bank_name: '', date: todayStr() });
 
@@ -42,6 +44,7 @@ export default function ChecksPage({ partyType = 'customer' }) {
     const matchStatus = !filterStatus || ch.status === filterStatus;
     return matchSearch && matchStatus;
   });
+  const paged = usePaged(filtered, [search, filterStatus, partyType]);
 
   const getPartyName = (ch) => parties.find(c => c.id === ch.party_id)?.name || '-';
   const selectedParty = parties.find(p => p.id === Number(form.party_id));
@@ -125,7 +128,7 @@ export default function ChecksPage({ partyType = 'customer' }) {
           <thead><tr><th>رقم الشيك</th><th>التاريخ</th><th>{isSupplier ? 'المورد' : 'العميل'}</th><th>المبلغ</th><th>تاريخ الاستحقاق</th><th>البنك</th><th>الحالة</th><th>إجراءات</th></tr></thead>
           <tbody>
             {filtered.length === 0 && <tr><td colSpan={8} className="text-center py-8 text-gray-400">لا توجد شيكات</td></tr>}
-            {filtered.map(ch => (
+            {paged.rows.map(ch => (
               <tr key={ch.id} className={isOverdue(ch) ? 'bg-red-50' : ''}>
                 <td className="font-mono text-sm">{ch.check_no}</td>
                 <td>{ch.date}</td>
@@ -149,6 +152,7 @@ export default function ChecksPage({ partyType = 'customer' }) {
             ))}
           </tbody>
         </table>
+        <Pager paged={paged} noun="شيك" />
       </div>
 
       {showModal && (

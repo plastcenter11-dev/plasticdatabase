@@ -92,7 +92,7 @@ export const moreRecipes = [
         const body = await page.evaluate(() => document.body.innerText);
         if (body.includes('اسم المستخدم *') || /e2e_limited.*admin/s.test(body) && body.includes('إضافة مستخدم')) throw new Error('restricted user can use the users page');
         // the API itself refuses
-        const token = await page.evaluate(() => localStorage.getItem('token'));
+        const token = await page.evaluate(() => sessionStorage.getItem('token'));
         const res = await fetch(c.apiUrl + '/api/users', { headers: { Authorization: 'Bearer ' + token } });
         if (res.status !== 403) throw new Error(`GET /users answered ${res.status}, expected 403`);
         const inv = await fetch(c.apiUrl + '/api/sales-invoices', { headers: { Authorization: 'Bearer ' + token } });

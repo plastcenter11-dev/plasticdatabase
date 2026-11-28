@@ -9,6 +9,8 @@ import api from '../api/axios';
 import { assemblyWarnings, confirmWarnings } from '../utils/stockWarnings';
 import { useAuth } from '../hooks/useAuth';
 import { todayStr } from '../utils/today';
+import usePaged from '../hooks/usePaged';
+import Pager from '../components/Pager';
 
 const emptyNewItem = { code: '', name: '', category_id: '', unit: 'كيلو', purchase_price: '', reorder_level: '' };
 
@@ -148,6 +150,7 @@ export default function ItemAssemblyPage() {
 
   const assembledNames = [...new Set(assemblies.map(a => a.assembledItem?.name).filter(Boolean))].sort();
   const filteredAssemblies = assemblies.filter(a => !assembledFilter || a.assembledItem?.name === assembledFilter);
+  const paged = usePaged(filteredAssemblies, assembledFilter);
 
   const handleDelete = async (id) => {
     if (!window.confirm('حذف عملية التركيب؟ سيتم إرجاع المكونات وسحب الصنف المركّب من المخزون.')) return;
@@ -179,7 +182,7 @@ export default function ItemAssemblyPage() {
             <th>الوزن (كجم)</th><th>العدد</th><th>مخزن الإضافة</th><th>المكونات (الصنف - المخزن - الوزن/العدد)</th><th>إجراءات</th></tr></thead>
           <tbody>
             {filteredAssemblies.length === 0 && <tr><td colSpan={7} className="text-center py-8 text-gray-400">لا توجد عمليات تركيب</td></tr>}
-            {filteredAssemblies.map(a => (
+            {paged.rows.map(a => (
               <tr key={a.id}>
                 <td>{a.date}</td>
                 <td className="font-bold">{a.assembledItem?.name || '-'}</td>
@@ -199,6 +202,7 @@ export default function ItemAssemblyPage() {
             ))}
           </tbody>
         </table>
+        <Pager paged={paged} noun="عملية" />
       </div>
 
       {showModal && (

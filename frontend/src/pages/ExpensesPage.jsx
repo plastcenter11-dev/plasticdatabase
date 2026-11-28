@@ -7,6 +7,8 @@ import { MdAdd, MdDelete, MdSearch } from 'react-icons/md';
 import api from '../api/axios';
 import { useAuth } from '../hooks/useAuth';
 import { todayStr } from '../utils/today';
+import usePaged from '../hooks/usePaged';
+import Pager from '../components/Pager';
 
 const expenseCategories = ['إيجار', 'كهرباء ومياه', 'رواتب', 'صيانة', 'مواصلات', 'مستلزمات مكتبية', 'أخرى'];
 const emptyForm = { date: todayStr(), description: '', amount: '', category: 'أخرى' };
@@ -31,6 +33,7 @@ export default function ExpensesPage() {
     const matchCat = !filterCat || e.category === filterCat;
     return matchSearch && matchCat;
   });
+  const paged = usePaged(filtered, [search, filterCat]);
 
   const totalExpenses = filtered.reduce((s, e) => s + Number(e.amount), 0);
 
@@ -81,9 +84,9 @@ export default function ExpensesPage() {
           <thead><tr><th>#</th><th>التاريخ</th><th>الوصف</th><th>التصنيف</th><th>المبلغ</th><th>إجراءات</th></tr></thead>
           <tbody>
             {filtered.length === 0 && <tr><td colSpan={6} className="text-center py-8 text-gray-400">لا توجد مصروفات</td></tr>}
-            {filtered.map((e, i) => (
+            {paged.rows.map((e, i) => (
               <tr key={e.id}>
-                <td className="text-gray-400">{i + 1}</td>
+                <td className="text-gray-400">{paged.start + i + 1}</td>
                 <td>{e.date}</td>
                 <td className="font-medium">{e.description}</td>
                 <td><span className="badge badge-yellow">{e.category}</span></td>
@@ -93,6 +96,7 @@ export default function ExpensesPage() {
             ))}
           </tbody>
         </table>
+        <Pager paged={paged} noun="مصروف" />
       </div>
 
       {showModal && (

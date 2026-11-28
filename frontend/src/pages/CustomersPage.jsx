@@ -10,6 +10,8 @@ import { HEADER_SELECT } from '../utils/tableUi';
 import { MdAdd, MdEdit, MdDelete, MdSearch } from 'react-icons/md';
 import api from '../api/axios';
 import { useAuth } from '../hooks/useAuth';
+import usePaged from '../hooks/usePaged';
+import Pager from '../components/Pager';
 
 const emptyForm = { name: '', phone: '', address: '', sales_rep: '', credit_limit: '', is_active: true };
 
@@ -54,6 +56,7 @@ export default function CustomersPage() {
     }
   };
   const filtered = sortRows(matched, sortKey, sortDir, sortVal);
+  const paged = usePaged(filtered, [search, nameFilter, balanceFilter, statusFilter, sortKey, sortDir]);
 
   const openAdd = () => { setEditing(null); setForm(emptyForm); setShowModal(true); };
   const openEdit = (c) => {
@@ -116,9 +119,9 @@ export default function CustomersPage() {
           </tr></thead>
           <tbody>
             {filtered.length === 0 && <tr><td colSpan={9} className="text-center py-8 text-gray-400">لا يوجد عملاء</td></tr>}
-            {filtered.map((c, i) => (
+            {paged.rows.map((c, i) => (
               <tr key={c.id}>
-                <td className="text-gray-400">{i + 1}</td>
+                <td className="text-gray-400">{paged.start + i + 1}</td>
                 <td className="font-medium">{c.name}</td>
                 <td className="font-mono text-sm">{c.phone}</td>
                 <td className="text-sm">{c.sales_rep}</td>
@@ -136,6 +139,7 @@ export default function CustomersPage() {
             ))}
           </tbody>
         </table>
+        <Pager paged={paged} noun="عميل" />
       </div>
 
       {showModal && (

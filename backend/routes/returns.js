@@ -1,6 +1,7 @@
 const router = require('express').Router();
 const { listBalances } = require('../utils/stockBalances');
 const { describeError, errorStatus } = require('../utils/errors');
+const { writeTransaction } = require('../utils/writeTransaction');
 const { PurchaseReturn, PurchaseReturnItem, SalesReturn, SalesReturnItem, Supplier, Customer, Item, Stock, StockMovement, PurchaseInvoice, SalesInvoice, PurchaseInvoiceItem, SalesInvoiceItem, Warehouse, sequelize } = require('../models');
 const { closedYearError } = require('../utils/financialYear');
 const { overReturnError } = require('../utils/returnLimits');
@@ -46,7 +47,7 @@ router.get('/purchase', async (req, res) => {
 });
 
 router.post('/purchase', async (req, res) => {
-  const t = await sequelize.transaction();
+  const t = await writeTransaction();
   try {
     const { data, items } = await prepareReturn('purchase', req.body, t);
     const closedErr = await closedYearError(data.date, t);
@@ -86,7 +87,7 @@ router.post('/purchase', async (req, res) => {
 });
 
 router.delete('/purchase/:id', async (req, res) => {
-  const t = await sequelize.transaction();
+  const t = await writeTransaction();
   try {
     const r = await PurchaseReturn.findByPk(req.params.id, { include: [{ model: PurchaseReturnItem, as: 'items' }], transaction: t });
     if (!r) { await t.rollback(); return res.status(404).json({ error: 'غير موجود' }); }
@@ -124,7 +125,7 @@ router.get('/sales', async (req, res) => {
 });
 
 router.post('/sales', async (req, res) => {
-  const t = await sequelize.transaction();
+  const t = await writeTransaction();
   try {
     const { data, items } = await prepareReturn('sales', req.body, t);
     const closedErr = await closedYearError(data.date, t);
@@ -164,7 +165,7 @@ router.post('/sales', async (req, res) => {
 });
 
 router.delete('/sales/:id', async (req, res) => {
-  const t = await sequelize.transaction();
+  const t = await writeTransaction();
   try {
     const r = await SalesReturn.findByPk(req.params.id, { include: [{ model: SalesReturnItem, as: 'items' }], transaction: t });
     if (!r) { await t.rollback(); return res.status(404).json({ error: 'غير موجود' }); }

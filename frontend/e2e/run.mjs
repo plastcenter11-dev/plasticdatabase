@@ -110,8 +110,8 @@ try {
     if (only.length && !only.some(o => recipe.name.includes(o))) continue;
     const page = await browser.newPage();
     await page.evaluateOnNewDocument((token, user) => {
-      localStorage.setItem('token', token);
-      localStorage.setItem('user', JSON.stringify(user));
+      sessionStorage.setItem('token', token);
+      sessionStorage.setItem('user', JSON.stringify(user));
     }, token, adminUser);
     page.on('dialog', (dialog) => dialog.accept());
     const w = watch(page);

@@ -13,6 +13,8 @@ import api from '../api/axios';
 import { shortageWarnings, negativeWarnings, confirmWarnings } from '../utils/stockWarnings';
 import { useAuth } from '../hooks/useAuth';
 import { todayStr } from '../utils/today';
+import usePaged from '../hooks/usePaged';
+import Pager from '../components/Pager';
 
 const emptyItem = { item_id: '', item_name: '', item_code: '', net_weight: '', batch_no: '', roll_count: '', core_weight: '', wood_weight: '', stretch_weight: '', gross_weight: '', product_description: '' };
 
@@ -131,6 +133,7 @@ export default function DeliveryNotesPage() {
     }
   };
   const filtered = sortRows(matched, sortKey, sortDir, sortVal);
+  const paged = usePaged(filtered, [search, filterStatus, dateFrom, dateTo, customerFilter, itemFilter, sortKey, sortDir]);
 
   const updateItem = (idx, field, value) => {
     const items = [...form.items];
@@ -418,7 +421,7 @@ export default function DeliveryNotesPage() {
             </tr></thead>
             <tbody>
               {filtered.length === 0 && <tr><td colSpan={7} className="text-center py-8 text-gray-400">لا توجد إذون تسليم</td></tr>}
-              {filtered.map(n => (
+              {paged.rows.map(n => (
                 <tr key={n.id}>
                   <td className="font-bold">({n.note_no})</td>
                   <td>{n.date}</td>
@@ -449,6 +452,7 @@ export default function DeliveryNotesPage() {
               ))}
             </tbody>
           </table>
+          <Pager paged={paged} noun="إذن" />
         </div>
       </div>
 
