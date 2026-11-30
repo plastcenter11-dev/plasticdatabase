@@ -14,8 +14,12 @@ describe('dumpArgs', () => {
       expect(dumpArgs({ ...base, host })).toContain('--ssl-mode=DISABLED');
     }
   });
+  test('and may ask for the server key, or the first sign-in after MySQL starts is refused', () => {
+    expect(dumpArgs({ ...base, host: 'localhost' })).toContain('--get-server-public-key');
+  });
   test('a database on another machine keeps the default (TLS when offered)', () => {
     expect(dumpArgs({ ...base, host: 'db.example.com' })).not.toContain('--ssl-mode=DISABLED');
+    expect(dumpArgs({ ...base, host: 'db.example.com' })).not.toContain('--get-server-public-key');
     expect(isLocalHost('10.0.0.5')).toBe(false);
   });
   test('always a consistent dump with routines and triggers, ending with the database name', () => {

@@ -9,7 +9,7 @@
 const { spawn } = require('child_process');
 const fs = require('fs');
 const path = require('path');
-const { dumpArgs, isLocalHost } = require('./backupRun');
+const { dumpArgs, connectArgs } = require('./backupRun');
 const { badRequest } = require('./clean');
 
 const BACKUP_DIR = () => process.env.BACKUP_DIR || path.join(__dirname, '..', '..', 'database');
@@ -80,7 +80,7 @@ function dumpToFile(file) {
 function importFile(file) {
   return new Promise((resolve, reject) => {
     const { host, user, password, database } = connection();
-    const args = [`--host=${host}`, `--user=${user}`, `--password=${password}`, ...(isLocalHost(host) ? ['--ssl-mode=DISABLED'] : []), database];
+    const args = [`--host=${host}`, `--user=${user}`, `--password=${password}`, ...connectArgs(host), database];
     const proc = spawn(findMysqlBin('mysql.exe'), args);
     let stderr = '';
     proc.stderr.on('data', (d) => { stderr += d; });

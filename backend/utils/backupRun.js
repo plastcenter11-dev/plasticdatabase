@@ -8,12 +8,19 @@
 
 const isLocalHost = (host) => ['', 'localhost', '127.0.0.1', '::1'].includes(String(host || '').trim().toLowerCase());
 
-// mysqldump arguments. On the same machine the connection never leaves it, so TLS adds nothing but a way
-// to fail; a database on another machine keeps the default (TLS when the server offers it).
+// How mysqldump / mysql connect to a database on this machine. The connection never leaves it, so TLS adds nothing
+// but a way to fail. Without TLS, MySQL's password check (caching_sha2_password) still has to send the password
+// safely the first time after it starts, and refuses ("Authentication requires secure connection") unless the
+// client may ask for the server's public key to encrypt it: without that second option the backup failed whenever
+// it ran before anything else had signed in since MySQL started. A database on another machine keeps the default
+// (TLS when the server offers it).
+const connectArgs = (host) => (isLocalHost(host) ? ['--ssl-mode=DISABLED', '--get-server-public-key'] : []);
+
+// mysqldump arguments
 function dumpArgs({ host, user, password, database }) {
   return [
     `--host=${host}`, `--user=${user}`, `--password=${password}`,
-    ...(isLocalHost(host) ? ['--ssl-mode=DISABLED'] : []),
+    ...connectArgs(host),
     '--single-transaction', '--routines', '--triggers', database,
   ];
 }
@@ -36,4 +43,4 @@ function withRetry(attempt, { attempts = 6, waitMs = 20000, sleep = sleepSync, l
   throw new Error(`mysqldump exited with code ${last.status}: ${last.stderr}`);
 }
 
-module.exports = { isLocalHost, dumpArgs, withRetry };
+module.exports = { isLocalHost, connectArgs, dumpArgs, withRetry };
