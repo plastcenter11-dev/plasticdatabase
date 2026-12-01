@@ -18,6 +18,7 @@ const { User, Employee, FinancialYear, OpeningBalance, Settings, Customer, Suppl
 } = require('../models');
 const { adminOnly } = require('../middleware/auth');
 const { clean } = require('../utils/clean');
+const { openingBalanceError } = require('../utils/openingBalanceLock');
 
 // Users (admin only — user accounts and permissions must not be viewable/editable by non-admins)
 router.get('/users', adminOnly, async (req, res) => {
@@ -147,6 +148,11 @@ router.post('/financial-years/:id/close', adminOnly, async (req, res) => {
     const current = await FinancialYear.findByPk(req.params.id);
     const next = await FinancialYear.findByPk(next_year_id);
     if (!current || !next) return res.status(404).json({ error: 'سنة غير موجودة' });
+    if (current.is_closed) return res.status(400).json({ error: `السنة "${current.name}" مقفولة بالفعل` });
+    // closing a year closes everything up to its last day, so only a year that ends later stays open
+    if (next.is_closed || String(next.end_date) <= String(current.end_date)) {
+      return res.status(400).json({ error: `اختر سنة مفتوحة بعد "${current.name}": السنة "${next.name}" مقفولة أو هتتقفل مع الإقفال ده` });
+    }
 
     // Customer/supplier balances are a continuous running total (all posted
     // invoices/returns/receipts/payments/checks ever, plus each party's
@@ -192,7 +198,12 @@ router.get('/opening-balances', async (req, res) => {
 });
 
 router.post('/opening-balances', async (req, res) => {
-  try { res.status(201).json(await OpeningBalance.create(clean(OpeningBalance, req.body))); }
+  try {
+    const data = clean(OpeningBalance, req.body);
+    const locked = await openingBalanceError(data);
+    if (locked) return res.status(400).json({ error: locked });
+    res.status(201).json(await OpeningBalance.create(data));
+  }
   catch (err) { res.status(errorStatus(err)).json({ error: describeError(err) }); }
 });
 
@@ -200,6 +211,8 @@ router.delete('/opening-balances/:id', async (req, res) => {
   try {
     const ob = await OpeningBalance.findByPk(req.params.id);
     if (!ob) return res.status(404).json({ error: 'غير موجود' });
+    const locked = await openingBalanceError(ob);
+    if (locked) return res.status(400).json({ error: locked });
     await ob.destroy();
     res.json({ message: 'تم الحذف' });
   } catch (err) { res.status(errorStatus(err)).json({ error: describeError(err) }); }

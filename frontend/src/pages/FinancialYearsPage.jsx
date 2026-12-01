@@ -26,7 +26,8 @@ export default function FinancialYearsPage() {
   useEffect(() => { loadData(); }, []);
 
   const activeYear = years.find(y => y.is_active);
-  const inactiveYears = years.filter(y => !y.is_active);
+  // the year to move to has to stay open after closing: not closed, and ending after the one being closed
+  const nextYears = years.filter(y => !y.is_active && !y.is_closed && (!activeYear || y.end_date > activeYear.end_date));
 
   // an empty screen for a new record (the "new" button, and again after each new record is saved)
   const openFresh = () => { setEditing(null); setForm(emptyForm); setShowModal(true); };
@@ -76,7 +77,7 @@ export default function FinancialYearsPage() {
       <div className="flex items-center justify-between flex-wrap gap-3">
         <h1 className="text-xl font-bold text-gray-800">السنوات المالية</h1>
         <div className="flex gap-2">
-          {activeYear && inactiveYears.length > 0 && isAdmin() && (
+          {activeYear && nextYears.length > 0 && isAdmin() && (
             <button onClick={() => { setCloseForm({ next_year_id: '' }); setShowCloseModal(true); }}
               className="erp-btn erp-btn-danger flex items-center gap-1"><MdLock size={18} /> إقفال السنة الحالية</button>
           )}
@@ -157,7 +158,7 @@ export default function FinancialYearsPage() {
               <label className="form-label">السنة المالية الجديدة *</label>
               <SearchableSelect className="erp-input" value={closeForm.next_year_id} onChange={e => setCloseForm({ next_year_id: e.target.value })}>
                 <option value="">— اختر السنة الجديدة —</option>
-                {inactiveYears.map(y => <option key={y.id} value={y.id}>{y.name} ({y.start_date} → {y.end_date})</option>)}
+                {nextYears.map(y => <option key={y.id} value={y.id}>{y.name} ({y.start_date} → {y.end_date})</option>)}
               </SearchableSelect>
             </div>
             <div className="flex justify-end gap-2 pt-3 border-t">

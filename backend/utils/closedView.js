@@ -94,6 +94,11 @@ async function applyClosedView(req, res) {
         const visible = body.filter(m => !inRanges(m.date, ranges));
         return orig([...carryForwardRows(hidden, cutoff), ...visible]);
       }
+      if (/\/finance\/checks\/?$/.test(url) && Array.isArray(body)) {
+        // a check still waiting (or one that bounced in an open period) is today's work, not history
+        const open = (c) => c.status === 'pending' || (c.status === 'bounced' && c.bounced_date && !inRanges(c.bounced_date, ranges));
+        return orig(body.filter(c => open(c) || !inRanges(c.date, ranges)));
+      }
       if (Array.isArray(body)) return orig(body.filter(row => !(row && typeof row === 'object' && inRanges(row.date, ranges))));
       if (body && typeof body === 'object' && Array.isArray(body.rows)) {
         return orig({ ...body, rows: body.rows.filter(row => !(row && typeof row === 'object' && inRanges(row.date, ranges))) });

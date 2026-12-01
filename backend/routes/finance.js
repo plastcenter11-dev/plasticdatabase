@@ -3,7 +3,7 @@ const { describeError, errorStatus } = require('../utils/errors');
 const { writeTransaction } = require('../utils/writeTransaction');
 const { CashReceipt, CashPayment, Check, Expense, OtherIncome, Customer, Supplier, SalesInvoice, PurchaseInvoice, sequelize } = require('../models');
 const { Op } = require('sequelize');
-const { closedYearError } = require('../utils/financialYear');
+const { closedYearError, protectedError } = require('../utils/financialYear');
 const { clean } = require('../utils/clean');
 const { nextNumber } = require('../utils/numbering');
 const { bump, lockParty } = require('../utils/balances');
@@ -151,7 +151,15 @@ router.put('/checks/:id', async (req, res) => {
     // Block if either the check's current date or its incoming new date falls
     // in a closed year - changing the date is itself a way to move a balance
     // effect into/out of a locked period, so both ends must be checked.
-    const closedErr = (await closedYearError(c.date, t))
+    // A check from a closed year still gets collected, paid or bounces afterwards (a December check due in
+    // January). That is allowed when only its status / bounce date change, the bounce (the one thing that moves a
+    // balance) is dated in an open period, and the record is not under "protect records until". Its amount, date,
+    // party and number stay locked, and it cannot be deleted.
+    const ownErr = await closedYearError(c.date, t);
+    const onlyStatus = req.body.status && Object.keys(req.body).every(k => k === 'status' || k === 'bounced_date');
+    const laterEvent = ownErr && onlyStatus && !(await protectedError(c.date, t))
+      && !(c.status === 'bounced' && await closedYearError(c.bounced_date || c.date, t));
+    const closedErr = (laterEvent ? null : ownErr)
       || (req.body.date ? await closedYearError(req.body.date, t) : null)
       || (req.body.bounced_date ? await closedYearError(req.body.bounced_date, t) : null);
     if (closedErr) { await t.rollback(); return res.status(400).json({ error: closedErr }); }

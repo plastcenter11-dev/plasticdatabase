@@ -85,7 +85,9 @@ describe('lists', () => {
     const res = await get('/api/finance/checks/overdue', userT);
     expect(res.status).toBe(200);
     expect(refs(res.body, 'check_no')).toEqual(['CH-OLD']);
-    expect((await get('/api/finance/checks', userT)).body.length).toBe(0);   // but the history list hides it
+    // it still waits for action, so the checks list shows it too; a finished check of a closed year stays hidden
+    await Check.create({ check_no: 'CH-DONE', date: OLD, due_date: OLD2, party_type: 'customer', party_id: customer.id, amount: 5, status: 'collected' });
+    expect(refs((await get('/api/finance/checks', userT)).body, 'check_no')).toEqual(['CH-OLD']);
   });
 
   test('balances are not hidden: the customer list still shows the real balance', async () => {
@@ -199,7 +201,8 @@ describe('closing and re-opening a year is for the admin only', () => {
     expect((await call('post', `${FY}/${closed.id}/reopen`, tokenFor(auditor))).status).toBe(403);
     expect((await call('post', `${FY}/${closed.id}/reopen`, adminT)).status).toBe(200);
     expect((await FinancialYear.findByPk(closed.id)).is_closed).toBe(false);
-    expect((await call('post', `${FY}/${open.id}/close`, adminT, { next_year_id: closed.id })).status).toBe(200);
+    const later = await FinancialYear.create({ name: '2028', start_date: '2028-01-01', end_date: '2028-12-31' });
+    expect((await call('post', `${FY}/${open.id}/close`, adminT, { next_year_id: later.id })).status).toBe(200);
     expect((await FinancialYear.findByPk(open.id)).is_closed).toBe(true);
   });
 });

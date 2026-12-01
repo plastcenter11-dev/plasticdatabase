@@ -231,6 +231,21 @@ router.post('/transfers', async (req, res) => {
   } catch (err) { if (!t.finished) await t.rollback(); res.status(errorStatus(err)).json({ error: describeError(err) }); }
 });
 
+// A transfer that was never confirmed has moved nothing, so it can be removed - also one left from a year that
+// was closed before it was confirmed (it could never be confirmed after that).
+router.delete('/transfers/:id', async (req, res) => {
+  const t = await writeTransaction();
+  try {
+    const transfer = await WarehouseTransfer.findByPk(req.params.id, { transaction: t, lock: t.LOCK.UPDATE });
+    if (!transfer) { await t.rollback(); return res.status(404).json({ error: 'غير موجود' }); }
+    if (transfer.status === 'confirmed') { await t.rollback(); return res.status(400).json({ error: 'لا يمكن حذف تحويل مؤكد' }); }
+    await WarehouseTransferItem.destroy({ where: { transfer_id: transfer.id }, transaction: t });
+    await transfer.destroy({ transaction: t });
+    await t.commit();
+    res.json({ message: 'تم الحذف' });
+  } catch (err) { if (!t.finished) await t.rollback(); res.status(errorStatus(err)).json({ error: describeError(err) }); }
+});
+
 router.post('/transfers/:id/confirm', async (req, res) => {
   const t = await writeTransaction();
   try {

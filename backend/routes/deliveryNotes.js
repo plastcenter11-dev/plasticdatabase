@@ -53,6 +53,8 @@ router.post('/', async (req, res) => {
     const data = clean(DeliveryNote, req.body, ['status', 'invoice_no', 'note_no']);
     const badDate = dateError(data.date);
     if (badDate) { await t.rollback(); return res.status(400).json({ error: badDate }); }
+    const closedErr = await closedYearError(data.date, t);
+    if (closedErr) { await t.rollback(); return res.status(400).json({ error: closedErr }); }
     data.note_no = await nextNumber('DN', t);
     const note = await DeliveryNote.create(data, { transaction: t });
     if (items?.length) await DeliveryNoteItem.bulkCreate(items.map(i => ({ ...i, note_id: note.id })), { transaction: t });
@@ -71,6 +73,9 @@ router.put('/:id', async (req, res) => {
     const data = clean(DeliveryNote, req.body, ['status', 'invoice_no', 'note_no']);
     const badDate = dateError(data.date);
     if (badDate) { await t.rollback(); return res.status(400).json({ error: badDate }); }
+    // the date it will have: a note left from a closed year is edited by moving it into an open one
+    const closedErr = await closedYearError(data.date || note.date, t);
+    if (closedErr) { await t.rollback(); return res.status(400).json({ error: closedErr }); }
     await note.update(data, { transaction: t });
     // the lines are replaced by the edited ones
     if (Array.isArray(items)) {

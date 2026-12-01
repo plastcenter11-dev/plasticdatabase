@@ -73,6 +73,12 @@ export default function WarehouseTransfersPage() {
     } catch (err) { toast.error(err.response?.data?.error || 'خطأ'); }
   };
 
+  const handleDelete = async (id) => {
+    if (!window.confirm('حذف التحويل ده؟ لسه ماتأكدش، فمفيش أرصدة هتتغير.')) return;
+    try { await api.delete(`/stock/transfers/${id}`); toast.success('تم الحذف'); loadData(); }
+    catch (err) { toast.error(err.response?.data?.error || 'خطأ'); }
+  };
+
   const handleConfirm = async (id) => {
     const transfer = transfers.find(x => x.id === id);   // the stock may have changed since it was entered
     if (!(await warnBeforeMoving(transfer?.items, transfer?.from_warehouse_id))) return;
@@ -102,6 +108,7 @@ export default function WarehouseTransfersPage() {
                 <td>
                   <div className="flex gap-1">
                     {t.status === 'pending' && can('stock', 'edit') && <button onClick={() => handleConfirm(t.id)} className="erp-btn erp-btn-success py-1 px-2 text-xs flex items-center gap-1"><MdCheckCircle size={14} /> تأكيد</button>}
+                    {t.status === 'pending' && can('stock', 'delete') && <button onClick={() => handleDelete(t.id)} className="erp-btn erp-btn-danger py-1 px-2 text-xs" title="حذف"><MdDelete size={14} /></button>}
                   </div>
                 </td>
               </tr>
