@@ -4,6 +4,7 @@ import api from '../api/axios';
 import SearchableSelect from '../components/SearchableSelect';
 import { repCommission, soldKg } from '../utils/repCommission';
 import { todayStr } from '../utils/today';
+import { html, printPage } from '../utils/printPage';
 
 const fmt = (n) => Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const today = () => todayStr();
@@ -74,33 +75,33 @@ export default function RepStatementsPage() {
   const describe = (r) => `${r.type} ${r.reference || ''}${r.check_due_date ? ` — استحقاق: ${r.check_due_date}` : ''}${r.check_bounced_date ? ` — ارتداد: ${r.check_bounced_date}` : ''}${r.check_status ? ` (${checkLabel(r.check_status)})` : ''}`;
 
   const handlePrint = () => {
-    const section = (s) => `
+    const section = (s) => html`
       <section>
         <h2>${s.customer.name}</h2>
         <div class="info"><span>المندوب: <strong>${rep}</strong></span><span>من ${dateFrom} إلى ${dateTo}</span></div>
         <table><thead><tr><th>التاريخ</th><th>البيان</th><th>مدين (عليه)</th><th>دائن (له)</th><th>رصيد مدين</th><th>رصيد دائن</th></tr></thead><tbody>
-        ${s.rows.map(r => `
-          <tr${r.isOpening ? ' class="sub"' : ''}><td>${r.date || ''}</td><td>${r.isOpening ? r.type : describe(r)}</td><td>${r.debit ? fmt(r.debit) : ''}</td><td>${r.credit ? fmt(r.credit) : ''}</td><td>${fmt(balSplit(r.balance).debit)}</td><td>${fmt(balSplit(r.balance).credit)}</td></tr>
-          ${r.items?.length ? `<tr class="items"><td></td><td colspan="5"><table><thead><tr><th>الصنف</th><th>الوزن (كجم)</th><th>العدد</th><th>السعر</th><th>الإجمالي</th></tr></thead><tbody>${r.items.map(it => `<tr><td>${it.Item?.name || ''}</td><td>${Number(it.weight || 0) > 0 ? Number(it.weight).toLocaleString() : '—'}</td><td>${Number(it.quantity).toLocaleString()}</td><td>${fmt(it.price)}</td><td>${fmt(it.total)}</td></tr>`).join('')}</tbody></table>${(r.discount > 0 || r.tax_amount > 0) ? `<div class="note">${r.discount > 0 ? `خصم: ${fmt(r.discount)}  ` : ''}${r.tax_amount > 0 ? `ضريبة (${r.tax_rate}%): ${fmt(r.tax_amount)}` : ''}</div>` : ''}</td></tr>` : ''}`).join('')}
+        ${s.rows.map(r => html`
+          <tr${r.isOpening ? html` class="sub"` : ''}><td>${r.date || ''}</td><td>${r.isOpening ? r.type : describe(r)}</td><td>${r.debit ? fmt(r.debit) : ''}</td><td>${r.credit ? fmt(r.credit) : ''}</td><td>${fmt(balSplit(r.balance).debit)}</td><td>${fmt(balSplit(r.balance).credit)}</td></tr>
+          ${r.items?.length ? html`<tr class="items"><td></td><td colspan="5"><table><thead><tr><th>الصنف</th><th>الوزن (كجم)</th><th>العدد</th><th>السعر</th><th>الإجمالي</th></tr></thead><tbody>${r.items.map(it => html`<tr><td>${it.Item?.name || ''}</td><td>${Number(it.weight || 0) > 0 ? Number(it.weight).toLocaleString() : '—'}</td><td>${Number(it.quantity).toLocaleString()}</td><td>${fmt(it.price)}</td><td>${fmt(it.total)}</td></tr>`)}</tbody></table>${(r.discount > 0 || r.tax_amount > 0) ? html`<div class="note">${r.discount > 0 ? `خصم: ${fmt(r.discount)}  ` : ''}${r.tax_amount > 0 ? `ضريبة (${r.tax_rate}%): ${fmt(r.tax_amount)}` : ''}</div>` : ''}</td></tr>` : ''}`)}
         <tr class="sub"><td colspan="2">الإجمالي / الرصيد النهائي</td><td>${fmt(s.debit)}</td><td>${fmt(s.credit)}</td><td>${fmt(balSplit(s.closing).debit)}</td><td>${fmt(balSplit(s.closing).credit)}</td></tr>
         </tbody></table>
-        <div class="totals"><span>الوزن المباع: <strong>${s.kg.toLocaleString()} كجم</strong></span><span>المبيعات: <strong>${fmt(s.sales)}</strong></span><span>مرتجعات وخصومات: <strong>${fmt(s.returns)}</strong></span><span>المدفوع: <strong>${fmt(s.paid)}</strong></span>${s.bounced ? `<span>شيكات مرتدة: <strong>${fmt(s.bounced)}</strong></span>` : ''}</div>
+        <div class="totals"><span>الوزن المباع: <strong>${s.kg.toLocaleString()} كجم</strong></span><span>المبيعات: <strong>${fmt(s.sales)}</strong></span><span>مرتجعات وخصومات: <strong>${fmt(s.returns)}</strong></span><span>المدفوع: <strong>${fmt(s.paid)}</strong></span>${s.bounced ? html`<span>شيكات مرتدة: <strong>${fmt(s.bounced)}</strong></span>` : ''}</div>
         <div class="comm">العمولة: الدفعات ${fmt(s.paid)}${s.bounced ? ` − شيكات مرتدة ${fmt(s.bounced)}` : ''} − مرتجعات وخصم نقدي ورد فلوس ${fmt(s.returns)} − أكلاشيهات وسلندرات ${fmt(s.plates)} = ${fmt(s.base)} ÷ ${s.divisor} (بدون ضريبة) = <strong>${fmt(s.exTax)}</strong> × ${ratePct}% =<strong>${fmt(s.commission)}</strong></div>
       </section>`;
-    const summaryPage = `
+    const summaryPage = html`
       <section>
         <h1>حركة عملاء المندوب: ${rep}</h1>
         <div class="info"><span>من ${dateFrom} إلى ${dateTo}</span><span>عملاء لهم حركة: ${summaries.length} من ${repCount}</span></div>
         <table><thead><tr><th>العميل</th><th>رصيد أول المدة</th><th>الوزن (كجم)</th><th>المبيعات</th><th>مرتجعات وخصومات</th><th>المدفوع</th><th>شيكات مرتدة</th><th>أكلاشيهات وسلندرات</th><th>الرصيد آخر المدة</th><th>الصافي</th><th>الصافي بدون ضريبة</th><th>العمولة (${ratePct}%)</th></tr></thead><tbody>
-        ${summaries.map(s => `<tr><td>${s.customer.name}</td><td>${fmt(s.opening)}</td><td>${s.kg.toLocaleString()}</td><td>${fmt(s.sales)}</td><td>${fmt(s.returns)}</td><td>${fmt(s.paid)}</td><td>${fmt(s.bounced)}</td><td>${fmt(s.plates)}</td><td>${fmt(s.closing)}</td><td>${fmt(s.base)}</td><td>${fmt(s.exTax)}</td><td>${fmt(s.commission)}</td></tr>`).join('')}
+        ${summaries.map(s => html`<tr><td>${s.customer.name}</td><td>${fmt(s.opening)}</td><td>${s.kg.toLocaleString()}</td><td>${fmt(s.sales)}</td><td>${fmt(s.returns)}</td><td>${fmt(s.paid)}</td><td>${fmt(s.bounced)}</td><td>${fmt(s.plates)}</td><td>${fmt(s.closing)}</td><td>${fmt(s.base)}</td><td>${fmt(s.exTax)}</td><td>${fmt(s.commission)}</td></tr>`)}
         <tr class="sub"><td>الإجمالي</td><td>${fmt(total('opening'))}</td><td>${total('kg').toLocaleString()}</td><td>${fmt(total('sales'))}</td><td>${fmt(total('returns'))}</td><td>${fmt(total('paid'))}</td><td>${fmt(total('bounced'))}</td><td>${fmt(total('plates'))}</td><td>${fmt(total('closing'))}</td><td>${fmt(total('base'))}</td><td>${fmt(total('exTax'))}</td><td>${fmt(total('commission'))}</td></tr>
         </tbody></table>
         <div class="comm big">إجمالي عمولة المندوب ${rep} عن الفترة: <strong>${fmt(total('commission'))}</strong></div>
       </section>`;
-    const html = `<html dir="rtl"><head><title>حركة عملاء المندوب ${rep}</title>
+    const page = html`<html dir="rtl"><head><title>حركة عملاء المندوب ${rep}</title>
     <style>body{font-family:Cairo,sans-serif;padding:30px;direction:rtl}h1{font-size:20px;text-align:center}h2{font-size:18px;margin:0 0 8px}section{page-break-after:always}section:last-child{page-break-after:auto}table{width:100%;border-collapse:collapse;margin:12px 0}th,td{border:1px solid #333;padding:5px 7px;text-align:right;font-size:13px}th{background:#f0f0f0}.sub td{background:#f3f3f3;font-weight:bold}.items td{font-size:12px}.items table{margin:4px 0}.items th,.items td{border-color:#999;padding:3px 6px}.note{font-size:12px;color:#555}.info,.totals{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:10px 0;font-size:14px}.totals{border-top:2px solid #333;padding-top:8px}.comm{margin-top:8px;padding:8px;border:1px solid #333;background:#f7f7f7;font-size:14px}.comm.big{font-size:17px;text-align:center}</style></head><body>
-    ${summaryPage}${summaries.map(section).join('')}</body></html>`;
-    const win = window.open('', '_blank'); win.document.write(html); win.document.close(); win.print();
+    ${summaryPage}${summaries.map(section)}</body></html>`;
+    printPage(page);
   };
 
   return (

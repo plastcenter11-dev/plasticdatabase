@@ -5,6 +5,7 @@ import api from '../api/axios';
 import SearchableSelect from '../components/SearchableSelect';
 import { useAuth } from '../hooks/useAuth';
 import { todayStr } from '../utils/today';
+import { html, printPage } from '../utils/printPage';
 
 export default function ReorderOrderPage() {
   const { can } = useAuth();
@@ -79,21 +80,19 @@ export default function ReorderOrderPage() {
   };
 
   const handlePrint = () => {
-    const rows = belowReorder.map(i => `<tr>
+    const rows = belowReorder.map(i => html`<tr>
       <td>${i.item_code}</td><td>${i.item_name}</td><td>${i.unit}</td>
       <td>${Number(i.total_weight).toLocaleString()}</td>
       <td>${Number(i.reorder_level).toLocaleString()}</td>
       <td style="color:red;font-weight:bold">${shortage(i).toLocaleString()}</td>
-    </tr>`).join('');
-    const win = window.open('', '_blank');
-    win.document.write(`<html dir="rtl"><head><title>أمر حد الطلب</title>
+    </tr>`);
+    printPage(html`<html dir="rtl"><head><title>أمر حد الطلب</title>
       <style>body{font-family:Cairo,sans-serif;padding:40px;direction:rtl}table{width:100%;border-collapse:collapse}th,td{border:1px solid #333;padding:6px;text-align:right;font-size:13px}th{background:#f0f0f0}</style></head>
       <body><h2 style="text-align:center">أمر حد الطلب</h2>
       <p style="text-align:center">تاريخ: ${new Date().toLocaleDateString('ar-EG')}</p>
       <table><thead><tr><th>الكود</th><th>الصنف</th><th>الوحدة</th><th>الرصيد الحالي</th><th>حد الطلب</th><th>الاحتياج</th></tr></thead>
       <tbody>${rows}</tbody></table>
       </body></html>`);
-    win.document.close(); win.print();
   };
 
   const allSelected = belowReorder.length > 0 && belowReorder.every(i => selected[i.item_id]);

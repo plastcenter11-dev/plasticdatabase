@@ -7,6 +7,7 @@ import SearchableSelect from '../components/SearchableSelect';
 import SortButton from '../components/SortButton';
 import usePaged from '../hooks/usePaged';
 import Pager from '../components/Pager';
+import { html, printPage } from '../utils/printPage';
 
 const COLUMNS = [
   { key: 'code', label: 'الكود' },
@@ -228,19 +229,17 @@ export default function WarehouseItemsPage() {
     const whName = warehouses.find(w => w.id === Number(warehouseFilter))?.name || 'كل المخازن';
     const totalValue = displayRows.reduce((s, r) => s + getValue(r), 0);
     const valueColIdx = printCols.findIndex(c => c.key === 'value');
-    const rows = displayRows.map(item => `<tr>${printCols.map(c => `<td>${printCellFor(item, c.key)}</td>`).join('')}</tr>`).join('');
-    const win = window.open('', '_blank');
-    win.document.write(`<html dir="rtl"><head><title>مخزن الأصناف</title>
+    const rows = displayRows.map(item => html`<tr>${printCols.map(c => html`<td>${printCellFor(item, c.key)}</td>`)}</tr>`);
+    printPage(html`<html dir="rtl"><head><title>مخزن الأصناف</title>
       <style>body{font-family:Cairo,sans-serif;padding:40px;direction:rtl}h1{font-size:20px;text-align:center;margin-bottom:10px}
       table{width:100%;border-collapse:collapse;margin:15px 0}th,td{border:1px solid #333;padding:6px 8px;text-align:right;font-size:13px}th{background:#f0f0f0}
       .info{text-align:center;color:#555;margin-bottom:15px;font-size:13px}
       tfoot td{font-weight:bold;background:#f0f0f0}</style></head>
       <body><h1>مخزن الأصناف</h1><div class="info">المخزن: ${whName}</div>
-      <table><thead><tr>${printCols.map(c => `<th>${c.key === 'purchase_price' ? 'سعر التكلفة' : c.label}</th>`).join('')}</tr></thead>
+      <table><thead><tr>${printCols.map(c => html`<th>${c.key === 'purchase_price' ? 'سعر التكلفة' : c.label}</th>`)}</tr></thead>
       <tbody>${rows}</tbody>
-      <tfoot><tr>${printCols.map((c, i) => i === valueColIdx ? `<td>${totalValue.toLocaleString()} ج.م</td>` : i === 0 ? `<td colspan="${valueColIdx >= 0 ? valueColIdx : printCols.length}">الإجمالي</td>` : (i < valueColIdx ? '' : `<td></td>`)).join('')}</tr></tfoot>
+      <tfoot><tr>${printCols.map((c, i) => i === valueColIdx ? html`<td>${totalValue.toLocaleString()} ج.م</td>` : i === 0 ? html`<td colspan="${valueColIdx >= 0 ? valueColIdx : printCols.length}">الإجمالي</td>` : (i < valueColIdx ? '' : html`<td></td>`))}</tr></tfoot>
       </table></body></html>`);
-    win.document.close(); win.print();
   };
 
   return (

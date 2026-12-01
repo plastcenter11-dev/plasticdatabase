@@ -15,6 +15,7 @@ import { useAuth } from '../hooks/useAuth';
 import { todayStr } from '../utils/today';
 import usePaged from '../hooks/usePaged';
 import Pager from '../components/Pager';
+import { html, printPage } from '../utils/printPage';
 
 const emptyItem = { item_id: '', item_name: '', item_code: '', net_weight: '', batch_no: '', roll_count: '', core_weight: '', wood_weight: '', stretch_weight: '', gross_weight: '', product_description: '' };
 
@@ -306,9 +307,9 @@ export default function DeliveryNotesPage() {
     const coAddress = co('company_address', '');
     const coActivity = co('company_activity', 'إنتاج وطباعة مواد التعبئة والتغليف');
     const idLines = [['س . ت', co('company_commercial_reg', '293219')], ['بطاقة ضريبية', co('company_tax_card', '5974')], ['ضريبة القيمة المضافة', co('company_vat_no', '018/461/100')]]
-      .filter(([, v]) => v).map(([l, v]) => `<div>${l} : ${v}</div>`).join('');
+      .filter(([, v]) => v).map(([l, v]) => html`<div>${l} : ${v}</div>`);
     const cust = getCustomerName(note.customer_id);
-    const printContent = `
+    const printContent = html`
       <html dir="rtl"><head><title>إذن استلام بضاعة (${note.note_no})</title>
       <style>
         body{font-family:Cairo,sans-serif;padding:30px 40px;direction:rtl;font-size:14px}
@@ -333,10 +334,10 @@ export default function DeliveryNotesPage() {
         .footer div{min-width:200px}
         .address{text-align:center;margin-top:50px;font-size:12px;color:#666;border-top:1px solid #ccc;padding-top:10px}
       </style></head><body>
-      ${showCompany ? `<div class="header">
+      ${showCompany ? html`<div class="header">
         <div class="header-right">
           <div class="company-name">${coName}</div>
-          ${coActivity ? `<div class="company-desc">${coActivity}</div>` : ''}
+          ${coActivity ? html`<div class="company-desc">${coActivity}</div>` : ''}
         </div>
         <div class="header-left">
           ${idLines}
@@ -360,17 +361,17 @@ export default function DeliveryNotesPage() {
             const ww = Number(item.wood_weight) || 0;
             const sw = Number(item.stretch_weight) || 0;
             const gw = Number(item.gross_weight) || 0;
-            let details = `<div class="weight-words">${numberToArabicWords(nw)}</div>`;
-            if (item.product_description) details += `<div class="product-name">${item.product_description}</div>`;
-            details += `<div class="detail-line">${name} ${code}</div>`;
-            if (item.batch_no) details += `<div class="detail-line"><span class="detail-label">رقم الباتش :</span> ${item.batch_no}</div>`;
-            if (rc) details += `<div class="detail-line"><span class="detail-label">عدد</span> ${rc} بكرة</div>`;
-            if (cw) details += `<div class="detail-line"><span class="detail-label">وزن الكور للبكرة</span> ${cw} كجم</div>`;
-            if (ww) details += `<div class="detail-line"><span class="detail-label">وزن الخشب</span> ${ww} كجم</div>`;
-            if (sw) details += `<div class="detail-line"><span class="detail-label">وزن الاسترتش</span> ${sw} كجم</div>`;
-            if (gw) details += `<div class="detail-line" style="font-size:13px;color:#000">الوزن القائم  ${gw} كجم</div>`;
-            return `<tr><td class="qty-col">${nw} ك</td><td>${details}</td></tr>`;
-          }).join('')}
+            const details = [html`<div class="weight-words">${numberToArabicWords(nw)}</div>`];
+            if (item.product_description) details.push(html`<div class="product-name">${item.product_description}</div>`);
+            details.push(html`<div class="detail-line">${name} ${code}</div>`);
+            if (item.batch_no) details.push(html`<div class="detail-line"><span class="detail-label">رقم الباتش :</span> ${item.batch_no}</div>`);
+            if (rc) details.push(html`<div class="detail-line"><span class="detail-label">عدد</span> ${rc} بكرة</div>`);
+            if (cw) details.push(html`<div class="detail-line"><span class="detail-label">وزن الكور للبكرة</span> ${cw} كجم</div>`);
+            if (ww) details.push(html`<div class="detail-line"><span class="detail-label">وزن الخشب</span> ${ww} كجم</div>`);
+            if (sw) details.push(html`<div class="detail-line"><span class="detail-label">وزن الاسترتش</span> ${sw} كجم</div>`);
+            if (gw) details.push(html`<div class="detail-line" style="font-size:13px;color:#000">الوزن القائم  ${gw} كجم</div>`);
+            return html`<tr><td class="qty-col">${nw} ك</td><td>${details}</td></tr>`;
+          })}
         </tbody>
       </table>
       <div class="footer">
@@ -381,12 +382,9 @@ export default function DeliveryNotesPage() {
         <div>رقم السيارة / ${note.car_no || '_______________'}</div>
         <div>التوقيع / _______________</div>
       </div>
-      ${showCompany && coAddress ? `<div class="address">${coAddress}</div>` : ''}
+      ${showCompany && coAddress ? html`<div class="address">${coAddress}</div>` : ''}
       </body></html>`;
-    const win = window.open('', '_blank');
-    win.document.write(printContent);
-    win.document.close();
-    win.print();
+    printPage(printContent);
   };
 
   return (

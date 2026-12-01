@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { MdPrint, MdSearch } from 'react-icons/md';
 import api from '../api/axios';
 import { todayStr, yearStartStr } from '../utils/today';
+import { html, printPage } from '../utils/printPage';
 
 export default function ExpensesReportPage() {
   const [expenses, setExpenses] = useState([]);
@@ -27,16 +28,14 @@ export default function ExpensesReportPage() {
   }, {});
 
   const handlePrint = () => {
-    const rows = filtered.map(e => `<tr><td>${e.date}</td><td>${e.description}</td><td>${e.category || '—'}</td><td>${Number(e.amount).toLocaleString()}</td></tr>`).join('');
-    const win = window.open('', '_blank');
-    win.document.write(`<html dir="rtl"><head><title>تقرير مصروفات</title>
+    const rows = filtered.map(e => html`<tr><td>${e.date}</td><td>${e.description}</td><td>${e.category || '—'}</td><td>${Number(e.amount).toLocaleString()}</td></tr>`);
+    printPage(html`<html dir="rtl"><head><title>تقرير مصروفات</title>
       <style>body{font-family:Cairo,sans-serif;padding:40px;direction:rtl}table{width:100%;border-collapse:collapse}th,td{border:1px solid #333;padding:6px;text-align:right;font-size:13px}th{background:#f0f0f0}</style></head>
       <body><h2 style="text-align:center">تقرير المصروفات من ${from} إلى ${to}</h2>
       <table><thead><tr><th>التاريخ</th><th>البيان</th><th>التصنيف</th><th>المبلغ</th></tr></thead>
       <tbody>${rows}</tbody></table>
       <p style="font-weight:bold;margin-top:10px">الإجمالي: ${total.toLocaleString()} ج.م</p>
       </body></html>`);
-    win.document.close(); win.print();
   };
 
   return (

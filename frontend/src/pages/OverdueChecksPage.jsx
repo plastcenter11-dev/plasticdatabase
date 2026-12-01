@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { toast } from 'react-toastify';
 import { MdPrint, MdCheckCircle } from 'react-icons/md';
 import api from '../api/axios';
+import { html, printPage } from '../utils/printPage';
 
 export default function OverdueChecksPage() {
   const [checks, setChecks] = useState([]);
@@ -25,19 +26,17 @@ export default function OverdueChecksPage() {
   };
 
   const handlePrint = () => {
-    const rows = checks.map(c => `<tr>
+    const rows = checks.map(c => html`<tr>
       <td>${c.check_no}</td><td>${c.due_date}</td><td>${c.party_type === 'customer' ? 'عميل' : 'مورد'}</td>
       <td>${Number(c.amount).toLocaleString()}</td><td>${daysPast(c.due_date)} يوم</td>
-    </tr>`).join('');
-    const win = window.open('', '_blank');
-    win.document.write(`<html dir="rtl"><head><title>شيكات متأخرة</title>
+    </tr>`);
+    printPage(html`<html dir="rtl"><head><title>شيكات متأخرة</title>
       <style>body{font-family:Cairo,sans-serif;padding:40px;direction:rtl}table{width:100%;border-collapse:collapse}th,td{border:1px solid #333;padding:6px;text-align:right;font-size:13px}th{background:#f0f0f0}</style></head>
       <body><h2 style="text-align:center">شيكات قبض متأخرة</h2>
       <table><thead><tr><th>رقم الشيك</th><th>تاريخ الاستحقاق</th><th>الطرف</th><th>القيمة</th><th>التأخير</th></tr></thead>
       <tbody>${rows}</tbody></table>
       <p style="text-align:left;font-weight:bold;margin-top:10px">الإجمالي: ${totalAmount.toLocaleString()} ج.م</p>
       </body></html>`);
-    win.document.close(); win.print();
   };
 
   return (

@@ -14,6 +14,7 @@ import { useAuth } from '../hooks/useAuth';
 import { useOptions } from '../hooks/useOptions';
 import { invoiceTotals, expectedBalance as balanceAfter, round2 } from '../utils/invoiceCalc';
 import { todayStr } from '../utils/today';
+import { html, printPage } from '../utils/printPage';
 
 const emptyItem = { item_id: '', quantity: '', weight: '', price: '', discount: 0 };
 const emptyNewItem = { code: '', name: '', category_id: '', unit: 'كيلو', purchase_price: '', reorder_level: '' };
@@ -190,7 +191,7 @@ export default function PurchaseInvoicePage() {
   const handlePrint = (inv) => {
     const sup = inv.Supplier?.name || '-';
     const invItems = inv.items || [];
-    const printContent = `<html dir="rtl"><head><title>فاتورة ${inv.invoice_no}</title>
+    const printContent = html`<html dir="rtl"><head><title>فاتورة ${inv.invoice_no}</title>
     <style>body{font-family:Cairo,sans-serif;padding:40px;direction:rtl}h1{font-size:22px;text-align:center}
     .info{display:flex;justify-content:space-between;margin:20px 0;font-size:14px}
     table{width:100%;border-collapse:collapse;margin:20px 0}th,td{border:1px solid #333;padding:8px;text-align:right}
@@ -198,14 +199,14 @@ export default function PurchaseInvoicePage() {
     <h1>فاتورة شراء</h1>
     <div class="info"><span>رقم الفاتورة: <strong>${inv.invoice_no}</strong></span><span>المورد: <strong>${sup}</strong></span><span>التاريخ: ${inv.date}</span></div>
     <table><thead><tr><th>#</th><th>الصنف</th><th>الوزن (كجم)</th><th>العدد</th><th>السعر</th><th>الخصم</th><th>الإجمالي</th></tr></thead>
-    <tbody>${invItems.map((item, i) => `<tr><td>${i+1}</td><td>${item.Item?.name || '-'}</td><td>${Number(item.weight || 0) > 0 ? Number(item.weight).toLocaleString() : '—'}</td><td>${Number(item.quantity).toLocaleString()}</td><td>${item.price}</td><td>${item.discount}</td><td>${Number(item.total).toLocaleString()}</td></tr>`).join('')}</tbody></table>
+    <tbody>${invItems.map((item, i) => html`<tr><td>${i+1}</td><td>${item.Item?.name || '-'}</td><td>${Number(item.weight || 0) > 0 ? Number(item.weight).toLocaleString() : '—'}</td><td>${Number(item.quantity).toLocaleString()}</td><td>${item.price}</td><td>${item.discount}</td><td>${Number(item.total).toLocaleString()}</td></tr>`)}</tbody></table>
     <div class="totals">
     <div>الإجمالي قبل الخصم والضريبة: ${Number(inv.subtotal || 0).toLocaleString()} ج.م</div>
-    ${Number(inv.discount || 0) > 0 ? `<div>الخصم: - ${Number(inv.discount).toLocaleString()} ج.م</div>` : ''}
-    ${Number(inv.tax_amount || 0) > 0 ? `<div>الضريبة (${inv.tax_rate}%): + ${Number(inv.tax_amount).toLocaleString()} ج.م</div>` : ''}
+    ${Number(inv.discount || 0) > 0 ? html`<div>الخصم: - ${Number(inv.discount).toLocaleString()} ج.م</div>` : ''}
+    ${Number(inv.tax_amount || 0) > 0 ? html`<div>الضريبة (${inv.tax_rate}%): + ${Number(inv.tax_amount).toLocaleString()} ج.م</div>` : ''}
     <div class="total-line">الإجمالي: ${Number(inv.total).toLocaleString()} ج.م</div>
     </div></body></html>`;
-    const win = window.open('', '_blank'); win.document.write(printContent); win.document.close(); win.print();
+    printPage(printContent);
   };
 
   return (

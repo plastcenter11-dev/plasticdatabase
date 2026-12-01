@@ -12,6 +12,7 @@ import { round2 } from '../utils/invoiceCalc';
 import { todayStr } from '../utils/today';
 import usePaged from '../hooks/usePaged';
 import Pager from '../components/Pager';
+import { html, printPage } from '../utils/printPage';
 
 const emptyItem = { item_id: '', quantity: '', weight: '', price: '', discount: 0, total: 0 };
 
@@ -136,7 +137,7 @@ export default function SalesReturnsPage() {
   const handlePrint = (r) => {
     const cust = r.Customer?.name || '-';
     const retItems = r.items || [];
-    const printContent = `<html dir="rtl"><head><title>مرتجع بيع ${r.return_no}</title>
+    const printContent = html`<html dir="rtl"><head><title>مرتجع بيع ${r.return_no}</title>
     <style>body{font-family:Cairo,sans-serif;padding:40px;direction:rtl}h1{font-size:22px;text-align:center}
     .info{display:flex;justify-content:space-between;margin:20px 0;font-size:14px}
     table{width:100%;border-collapse:collapse;margin:20px 0}th,td{border:1px solid #333;padding:8px;text-align:right}
@@ -144,9 +145,9 @@ export default function SalesReturnsPage() {
     <h1>مرتجع مبيعات</h1>
     <div class="info"><span>رقم المرتجع: <strong>${r.return_no}</strong></span><span>العميل: <strong>${cust}</strong></span><span>التاريخ: ${r.date}</span></div>
     <table><thead><tr><th>#</th><th>الصنف</th><th>الوزن (كجم)</th><th>العدد</th><th>السعر</th><th>الإجمالي</th></tr></thead>
-    <tbody>${retItems.map((item, i) => `<tr><td>${i+1}</td><td>${item.Item?.name || '-'}</td><td>${Number(item.weight || 0) > 0 ? Number(item.weight).toLocaleString() : '—'}</td><td>${Number(item.quantity).toLocaleString()}</td><td>${item.price}</td><td>${Number(item.total).toLocaleString()}</td></tr>`).join('')}</tbody></table>
+    <tbody>${retItems.map((item, i) => html`<tr><td>${i+1}</td><td>${item.Item?.name || '-'}</td><td>${Number(item.weight || 0) > 0 ? Number(item.weight).toLocaleString() : '—'}</td><td>${Number(item.quantity).toLocaleString()}</td><td>${item.price}</td><td>${Number(item.total).toLocaleString()}</td></tr>`)}</tbody></table>
     <div class="totals"><div class="total-line">الإجمالي: ${Number(r.total).toLocaleString()} ج.م</div></div></body></html>`;
-    const win = window.open('', '_blank'); win.document.write(printContent); win.document.close(); win.print();
+    printPage(printContent);
   };
 
   const filtered = returns.filter(r => !search || r.return_no?.includes(search) || r.Customer?.name?.includes(search));
