@@ -4,6 +4,8 @@ import { MdSearch, MdPrint } from 'react-icons/md';
 import api from '../api/axios';
 import SearchableSelect from '../components/SearchableSelect';
 import { HEADER_SELECT } from '../utils/tableUi';
+import usePaged from '../hooks/usePaged';
+import Pager from '../components/Pager';
 
 const INCOMING_TYPES = new Set(['إضافة', 'تحويل داخل', 'فاتورة شراء', 'مرتجع بيع']);
 const OUTGOING_TYPES = new Set(['صرف', 'تحويل خارج', 'فاتورة بيع', 'مرتجع شراء']);
@@ -92,6 +94,9 @@ export default function ItemMovementPage() {
   const before = dateFrom ? allRows.filter(r => r.m.date < dateFrom) : [];
   const opening = before.length ? before[before.length - 1] : null;
   const isFiltered = !!(dateFrom || dateTo || activeType);
+  // a busy item has thousands of movements: they are shown in pages, newest page first (printing prints them all);
+  // balances and totals are still worked out over every row
+  const paged = usePaged(rows, [itemId, warehouseId, dateFrom, dateTo, activeType], 100, { fromEnd: true });
   const clearFilters = () => { setDateFrom(''); setDateTo(''); setTypeFilter(''); };
 
   return (
@@ -157,7 +162,7 @@ export default function ItemMovementPage() {
             </thead>
             <tbody>
               {rows.length === 0 && !opening && <tr><td colSpan={11} className="text-center py-8 text-gray-400">لا توجد حركات</td></tr>}
-              {dateFrom && (
+              {dateFrom && paged.start === 0 && (
                 <tr className="bg-gray-50 text-gray-600 font-semibold">
                   <td colSpan={8}>رصيد سابق (قبل {dateFrom})</td>
                   <td className="font-bold text-primary">{(opening ? opening.runWeight : 0).toLocaleString()} كجم</td>
@@ -165,8 +170,8 @@ export default function ItemMovementPage() {
                   <td></td>
                 </tr>
               )}
-              {rows.map(({ m, incoming, weight, qty, runWeight, runQty }, i) => (
-                <tr key={i}>
+              {paged.rows.map(({ m, incoming, weight, qty, runWeight, runQty }, i) => (
+                <tr key={paged.start + i}>
                   <td>{m.date}</td>
                   <td><span className="badge badge-blue">{m.movement_type}</span></td>
                   <td className="text-sm">{m.Warehouse?.name || '-'}</td>
@@ -205,6 +210,7 @@ export default function ItemMovementPage() {
               );
             })()}
           </table>
+          <Pager paged={paged} noun="حركة" />
         </div>
       )}
     </div>

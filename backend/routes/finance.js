@@ -7,6 +7,7 @@ const { closedYearError, protectedError } = require('../utils/financialYear');
 const { clean } = require('../utils/clean');
 const { nextNumber } = require('../utils/numbering');
 const { bump, lockParty } = require('../utils/balances');
+const { wantsPage, listPage, dateRange, like } = require('../utils/listPage');
 
 // A check counts as an actual payment the moment it's registered, unless it bounced.
 async function applyCheckBalance(check, sign, t) {
@@ -35,7 +36,27 @@ async function unpayInvoice(Invoice, prefix, row, partyKey, t) {
 const DISCOUNT = 'خصم نقدي';
 const methodFilter = (req) => ({ payment_method: req.query.kind === 'discount' ? DISCOUNT : { [Op.ne]: DISCOUNT } });
 
+// one page of receipts or payments, with how many there are and what they add up to (before the search box)
+async function moneyPage(req, Model, numberField, parties) {
+  const where = dateRange(req, methodFilter(req));
+  const sum = await Model.findOne({ where: { ...where }, attributes: [[sequelize.fn('COUNT', sequelize.col('id')), 'count'], [sequelize.fn('COALESCE', sequelize.fn('SUM', sequelize.col('amount')), 0), 'total']], raw: true });
+  if (req.query.search) {
+    const match = { [Op.like]: like(req.query.search) };
+    where[Op.or] = [{ [numberField]: match }, ...parties.map(p => ({ [`$${p.name}.name$`]: match }))];
+  }
+  const page = await listPage(req, {
+    Model, where, order: [['id', 'DESC']],
+    include: parties.map(p => ({ model: p, attributes: ['id', 'name'] })),
+    idInclude: parties.map(p => ({ model: p, attributes: [], required: false })),
+  });
+  return { ...page, summary: { count: Number(sum.count), total: Number(sum.total) } };
+}
+
 router.get('/cash-receipts', async (req, res) => {
+  if (wantsPage(req)) {
+    try { return res.json(await moneyPage(req, CashReceipt, 'receipt_no', [Customer])); }
+    catch (err) { return res.status(errorStatus(err)).json({ error: describeError(err) }); }
+  }
   try { res.json(await CashReceipt.findAll({ where: methodFilter(req), include: [{ model: Customer, attributes: ['id', 'name'] }], order: [['id', 'DESC']] })); }
   catch (err) { res.status(errorStatus(err)).json({ error: describeError(err) }); }
 });
@@ -74,6 +95,10 @@ router.delete('/cash-receipts/:id', async (req, res) => {
 // Cash Payments - to a supplier (reduces what we owe) or back to a customer (a refund: raises what
 // the customer owes, the opposite of a receipt)
 router.get('/cash-payments', async (req, res) => {
+  if (wantsPage(req)) {
+    try { return res.json(await moneyPage(req, CashPayment, 'payment_no', [Supplier, Customer])); }
+    catch (err) { return res.status(errorStatus(err)).json({ error: describeError(err) }); }
+  }
   try { res.json(await CashPayment.findAll({ where: methodFilter(req), include: [{ model: Supplier, attributes: ['id', 'name'] }, { model: Customer, attributes: ['id', 'name'] }], order: [['id', 'DESC']] })); }
   catch (err) { res.status(errorStatus(err)).json({ error: describeError(err) }); }
 });

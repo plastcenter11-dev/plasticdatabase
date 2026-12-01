@@ -41,7 +41,7 @@ function createQueue({ maxWaitMs = 30000, maxHoldMs = 60000 } = {}) {
       const go = () => { clearTimeout(timer); start(); };
       const timer = setTimeout(() => {
         waiting.splice(waiting.indexOf(go), 1);
-        reject(Object.assign(new Error(BUSY), { status: 503 }));
+        reject(Object.assign(new Error(BUSY), { status: 503, userMessage: true }));
       }, maxWaitMs);
       waiting.push(go);
     });

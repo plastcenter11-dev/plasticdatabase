@@ -71,6 +71,8 @@ app.use((err, req, res, next) => { // eslint-disable-line no-unused-vars
   if (err && err.type === 'entity.too.large') return res.status(413).json({ error: 'حجم البيانات كبير' });
   console.error('Unhandled error:', err && err.stack ? err.stack : err);
   if (res.headersSent) return res.destroy();
+  // refusals the program words itself ("busy, try again"), raised outside a route's own error handling
+  if (err && err.userMessage) return res.status(err.status || 500).json({ error: err.message });
   if (isConnectionError(err)) return res.status(503).json({ error: DB_UNAVAILABLE });
   res.status(500).json({ error: 'حدث خطأ غير متوقع في الخادم' });
 });

@@ -6,14 +6,14 @@ import { toast } from 'react-toastify';
 import Modal from '../components/Modal';
 import SearchableSelect from '../components/SearchableSelect';
 import { SortTh } from '../components/SortButton';
-import { useSort, sortRows } from '../hooks/useSort';
+import { useSort } from '../hooks/useSort';
 import { HEADER_SELECT } from '../utils/tableUi';
 import { MdAdd, MdEdit, MdSearch, MdReceipt, MdPrint, MdDelete } from 'react-icons/md';
 import api from '../api/axios';
 import { shortageWarnings, negativeWarnings, confirmWarnings } from '../utils/stockWarnings';
 import { useAuth } from '../hooks/useAuth';
 import { todayStr } from '../utils/today';
-import usePaged from '../hooks/usePaged';
+import useServerList from '../hooks/useServerList';
 import Pager from '../components/Pager';
 import { html, printPage } from '../utils/printPage';
 
@@ -62,19 +62,17 @@ function numberToArabicWords(num) {
 export default function DeliveryNotesPage() {
   const location = useLocation();
   const { can } = useAuth();
-  const [notes, setNotes] = useState([]);
   const [customers, setCustomers] = useState([]);
   const [allItems, setAllItems] = useState([]);
   const [warehouses, setWarehouses] = useState([]);
 
-  const loadData = async (opts) => {
+  const loadLookups = async (opts) => {
     try {
-      const [n, c, it, wh] = await Promise.all([api.get('/delivery-notes'), api.get('/customers'), api.get('/items'), api.get('/warehouses')]);
-      setNotes(n.data); setCustomers(c.data); setAllItems(it.data); setWarehouses(wh.data);
+      const [c, it, wh] = await Promise.all([api.get('/customers'), api.get('/items'), api.get('/warehouses')]);
+      setCustomers(c.data); setAllItems(it.data); setWarehouses(wh.data);
     } catch { if (!opts?.silent) toast.error('خطأ في تحميل البيانات'); }
   };
-  useEffect(() => { loadData(); }, []);
-  useAutoRefresh(loadData);
+  useEffect(() => { loadLookups(); }, []);
   const [search, setSearch] = useState('');
   const [filterStatus, setFilterStatus] = useState('');
   const [dateFrom, setDateFrom] = useState('');
@@ -112,29 +110,17 @@ export default function DeliveryNotesPage() {
     }
   }, []);
 
-  const matched = notes.filter(n => {
-    const matchSearch = !search || String(n.note_no).includes(search) || n.Customer?.name?.includes(search);
-    const matchStatus = !filterStatus || n.status === filterStatus;
-    const matchFrom = !dateFrom || n.date >= dateFrom;
-    const matchTo = !dateTo || n.date <= dateTo;
-    const matchCustomer = !customerFilter || String(n.customer_id) === customerFilter;
-    const matchItem = !itemFilter || (n.items || []).some(i => String(i.item_id) === itemFilter);
-    return matchSearch && matchStatus && matchFrom && matchTo && matchCustomer && matchItem;
+  // the notes themselves stay on the server: this asks for the page on screen, filtered and sorted there
+  const list = useServerList('/delivery-notes', {
+    search, status: filterStatus, from: dateFrom, to: dateTo, party_id: customerFilter, item_id: itemFilter,
+    sort: sortKey, dir: sortKey ? sortDir : '',
   });
+  // after a save or a delete, and every little while, the lists are fetched again
+  const loadData = (opts) => Promise.all([loadLookups(opts), list.reload(opts)]);
+  useAutoRefresh(loadData);
 
   const getCustomerName = (id) => customers.find(c => c.id === id)?.name || '-';
-  const sortVal = (n, key) => {
-    switch (key) {
-      case 'note_no': return Number(n.note_no);
-      case 'date': return n.date;
-      case 'customer': return n.Customer?.name || getCustomerName(n.customer_id);
-      case 'weight': return (n.items || []).reduce((s, i) => s + Number(i.net_weight), 0);
-      case 'status': return n.status;
-      default: return null;
-    }
-  };
-  const filtered = sortRows(matched, sortKey, sortDir, sortVal);
-  const paged = usePaged(filtered, [search, filterStatus, dateFrom, dateTo, customerFilter, itemFilter, sortKey, sortDir]);
+
 
   const updateItem = (idx, field, value) => {
     const items = [...form.items];
@@ -159,12 +145,21 @@ export default function DeliveryNotesPage() {
   const removeItem = (idx) => setForm({ ...form, items: form.items.filter((_, i) => i !== idx) });
 
   // this customer's earlier delivery notes, newest first, to start a new note from one of them
-  const previousNotes = form.customer_id ? notes.filter(n => String(n.customer_id) === String(form.customer_id)).sort((a, b) => b.id - a.id).slice(0, 15) : [];
+  const [earlier, setEarlier] = useState({ customer: '', notes: [] });
+  useEffect(() => {
+    const customer = String(form.customer_id || '');
+    if (!showModal || !customer) return undefined;
+    let stale = false;
+    api.get('/delivery-notes', { params: { party_id: customer, page: 1, limit: 15 } })
+      .then(r => { if (!stale) setEarlier({ customer, notes: r.data.rows }); }).catch(() => {});
+    return () => { stale = true; };
+  }, [showModal, form.customer_id]);
+  const previousNotes = earlier.customer === String(form.customer_id || '') ? earlier.notes : [];
   const noteKg = (n) => (n.items || []).reduce((sum, i) => sum + Number(i.net_weight || 0), 0);
 
   // copy the lines of an earlier note into the form (new batch numbers are typed again); the date stays today
   const copyFromNote = (noteId) => {
-    const note = notes.find(n => String(n.id) === String(noteId));
+    const note = previousNotes.find(n => String(n.id) === String(noteId));
     if (!note) return;
     if (form.items.some(i => i.item_id || i.net_weight) && !window.confirm('استبدال الأصناف الحالية بأصناف الإذن المختار؟')) return;
     setForm(f => ({
@@ -228,8 +223,10 @@ export default function DeliveryNotesPage() {
     } catch (err) { toast.error(err.response?.data?.error || 'خطأ'); }
   };
 
-  const openInvoiceModal = (id) => {
-    const note = notes.find(n => n.id === id);
+  const [postingNote, setPostingNote] = useState(null);   // the note being posted, as it was on the list
+  const openInvoiceModal = (note) => {
+    const id = note.id;
+    setPostingNote(note);
     const today = todayStr();
     setShowInvoiceModal(id);
     setInvoiceNo('');
@@ -270,7 +267,7 @@ export default function DeliveryNotesPage() {
     if (useCash && !Number(cashAmount)) return toast.error('أدخل قيمة الدفعة النقدية');
     if (useCheck && (!checkNo.trim() || !Number(checkAmount) || !checkDueDate)) return toast.error('أكمل بيانات الشيك');
     // a warning only: posting more than the warehouse holds leaves a negative balance
-    const lines = (notes.find(x => x.id === showInvoiceModal)?.items || []).map(i => {
+    const lines = (postingNote?.items || []).map(i => {
       const item = allItems.find(m => m.id === i.item_id);
       return { item_id: i.item_id, name: i.Item?.name || item?.name, weight: Number(i.net_weight || i.gross_weight || 0), quantity: i.roll_count, stockable: item?.is_stockable ?? i.Item?.is_stockable };
     });
@@ -418,8 +415,8 @@ export default function DeliveryNotesPage() {
               <th>إجراءات</th>
             </tr></thead>
             <tbody>
-              {filtered.length === 0 && <tr><td colSpan={7} className="text-center py-8 text-gray-400">لا توجد إذون تسليم</td></tr>}
-              {paged.rows.map(n => (
+              {list.loaded && list.total === 0 && <tr><td colSpan={7} className="text-center py-8 text-gray-400">لا توجد إذون تسليم</td></tr>}
+              {list.rows.map(n => (
                 <tr key={n.id}>
                   <td className="font-bold">({n.note_no})</td>
                   <td>{n.date}</td>
@@ -434,7 +431,7 @@ export default function DeliveryNotesPage() {
                   <td>
                     <div className="flex gap-1">
                       {n.status === 'pending' && can('delivery_notes', 'edit') && (
-                        <button onClick={() => openInvoiceModal(n.id)} className="erp-btn erp-btn-success py-1 px-2 text-xs flex items-center gap-1"><MdReceipt size={14} /> ترحيل</button>
+                        <button onClick={() => openInvoiceModal(n)} className="erp-btn erp-btn-success py-1 px-2 text-xs flex items-center gap-1"><MdReceipt size={14} /> ترحيل</button>
                       )}
                       {n.status === 'pending' && can('delivery_notes', 'edit') && (
                         <button onClick={() => openEdit(n)} className="erp-btn erp-btn-outline py-1 px-2 text-xs"><MdEdit size={14} /></button>
@@ -450,7 +447,7 @@ export default function DeliveryNotesPage() {
               ))}
             </tbody>
           </table>
-          <Pager paged={paged} noun="إذن" />
+          <Pager paged={list} noun="إذن" />
         </div>
       </div>
 

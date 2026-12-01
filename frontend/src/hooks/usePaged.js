@@ -17,10 +17,12 @@ export function pageOf(rows, page, size = PAGE_SIZE) {
 
 // `resetKey` is the filters and the sort order as one value: when it changes the list starts at page 1 again.
 // While the browser prints, every row is drawn.
-export default function usePaged(rows, resetKey = '', size = PAGE_SIZE) {
+// `fromEnd`: open on the last page (a list in date order, where the newest rows are the ones wanted).
+export default function usePaged(rows, resetKey = '', size = PAGE_SIZE, { fromEnd = false } = {}) {
   const key = JSON.stringify(resetKey);
-  const [state, setState] = useState({ key, page: 1 });
-  if (state.key !== key) setState({ key, page: 1 });
+  const first = fromEnd ? Infinity : 1;   // a page beyond the end is shown as the last one
+  const [state, setState] = useState({ key, page: first });
+  if (state.key !== key) setState({ key, page: first });
   const [printing, setPrinting] = useState(false);
 
   useEffect(() => {
@@ -34,6 +36,6 @@ export default function usePaged(rows, resetKey = '', size = PAGE_SIZE) {
     };
   }, []);
 
-  const view = printing ? { rows, page: 1, pages: 1, start: 0 } : pageOf(rows, state.key === key ? state.page : 1, size);
+  const view = printing ? { rows, page: 1, pages: 1, start: 0 } : pageOf(rows, state.key === key ? state.page : first, size);
   return { ...view, total: rows.length, setPage: (page) => setState({ key, page }) };
 }

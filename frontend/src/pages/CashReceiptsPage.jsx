@@ -8,35 +8,31 @@ import { MdAdd, MdDelete, MdSearch } from 'react-icons/md';
 import api from '../api/axios';
 import { useAuth } from '../hooks/useAuth';
 import { todayStr } from '../utils/today';
-import usePaged from '../hooks/usePaged';
+import useServerList from '../hooks/useServerList';
 import Pager from '../components/Pager';
 
 const emptyForm = { customer_id: '', amount: '', payment_method: 'نقدي', date: todayStr(), notes: '' };
 
 export default function CashReceiptsPage() {
   const { can } = useAuth();
-  const [receipts, setReceipts] = useState([]);
   const [customers, setCustomers] = useState([]);
   const [search, setSearch] = useState('');
   const [showModal, setShowModal] = useState(false);
   const [form, setForm] = useState(emptyForm);
 
-  const loadData = async (opts) => {
-    try {
-      const [r, c] = await Promise.all([api.get('/finance/cash-receipts'), api.get('/customers')]);
-      setReceipts(r.data); setCustomers(c.data);
-    } catch { if (!opts?.silent) toast.error('خطأ في تحميل البيانات'); }
+  const loadLookups = async (opts) => {
+    try { setCustomers((await api.get('/customers')).data); }
+    catch { if (!opts?.silent) toast.error('خطأ في تحميل البيانات'); }
   };
-  useEffect(() => { loadData(); }, []);
+  useEffect(() => { loadLookups(); }, []);
+  const list = useServerList('/finance/cash-receipts', { search });
+  const loadData = (opts) => Promise.all([loadLookups(opts), list.reload(opts)]);
   useAutoRefresh(loadData);
 
-  const filtered = receipts.filter(r => {
-    if (!search) return true;
-    return r.receipt_no?.includes(search) || r.Customer?.name?.includes(search);
-  });
-  const paged = usePaged(filtered, search);
 
-  const totalAmount = receipts.reduce((s, r) => s + Number(r.amount), 0);
+
+
+  const totalAmount = list.summary?.total ?? 0;
   const selectedCustomer = customers.find(c => c.id === Number(form.customer_id));
 
   // an empty screen for a new record (the "new" button, and again after each new record is saved)
@@ -68,7 +64,7 @@ export default function CashReceiptsPage() {
       </div>
 
       <div className="grid grid-cols-2 gap-3 max-w-md">
-        <div className="stat-card"><p className="text-sm text-gray-500">عدد التحصيلات</p><p className="text-lg font-bold">{receipts.length}</p></div>
+        <div className="stat-card"><p className="text-sm text-gray-500">عدد التحصيلات</p><p className="text-lg font-bold">{(list.summary?.count ?? 0).toLocaleString()}</p></div>
         <div className="stat-card"><p className="text-sm text-gray-500">إجمالي التحصيلات</p><p className="text-lg font-bold text-success">{totalAmount.toLocaleString()} ج.م</p></div>
       </div>
 
@@ -81,8 +77,8 @@ export default function CashReceiptsPage() {
         <table className="erp-table">
           <thead><tr><th>رقم الإيصال</th><th>التاريخ</th><th>العميل</th><th>المبلغ</th><th>طريقة الدفع</th><th>ملاحظات</th><th>إجراءات</th></tr></thead>
           <tbody>
-            {filtered.length === 0 && <tr><td colSpan={7} className="text-center py-8 text-gray-400">لا توجد تحصيلات</td></tr>}
-            {paged.rows.map(r => (
+            {list.loaded && list.total === 0 && <tr><td colSpan={7} className="text-center py-8 text-gray-400">لا توجد تحصيلات</td></tr>}
+            {list.rows.map(r => (
               <tr key={r.id}>
                 <td className="font-mono text-sm">{r.receipt_no}</td>
                 <td>{r.date}</td>
@@ -95,7 +91,7 @@ export default function CashReceiptsPage() {
             ))}
           </tbody>
         </table>
-        <Pager paged={paged} noun="تحصيل" />
+        <Pager paged={list} noun="تحصيل" />
       </div>
 
       {showModal && (

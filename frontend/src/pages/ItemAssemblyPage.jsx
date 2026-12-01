@@ -9,7 +9,7 @@ import api from '../api/axios';
 import { assemblyWarnings, confirmWarnings } from '../utils/stockWarnings';
 import { useAuth } from '../hooks/useAuth';
 import { todayStr } from '../utils/today';
-import usePaged from '../hooks/usePaged';
+import useServerList from '../hooks/useServerList';
 import Pager from '../components/Pager';
 
 const emptyNewItem = { code: '', name: '', category_id: '', unit: 'كيلو', purchase_price: '', reorder_level: '' };
@@ -21,7 +21,6 @@ const emptyComp = { item_id: '', warehouse_id: '', quantity: '', weight: '', is_
 
 export default function ItemAssemblyPage() {
   const { can } = useAuth();
-  const [assemblies, setAssemblies] = useState([]);
   const [warehouses, setWarehouses] = useState([]);
   const [items, setItems] = useState([]);
   const [itemsStock, setItemsStock] = useState([]);
@@ -34,13 +33,15 @@ export default function ItemAssemblyPage() {
   const emptyForm = { assembled_item_id: '', assembled_qty: '', assembled_weight: '', output_warehouse_id: '', date: todayStr(), components: [{ ...emptyComp }] };
   const [form, setForm] = useState(emptyForm);
 
-  const loadData = async (opts) => {
+  const loadLookups = async (opts) => {
     try {
-      const [a, w, it, st, cats] = await Promise.all([api.get('/stock/assemblies'), api.get('/warehouses'), api.get('/items'), api.get('/stock/items-stock'), api.get('/categories')]);
-      setAssemblies(a.data); setWarehouses(w.data); setItems(it.data.filter(i => i.is_stockable)); setItemsStock(st.data); setCategories(cats.data);
+      const [w, it, st, cats] = await Promise.all([api.get('/warehouses'), api.get('/items'), api.get('/stock/items-stock'), api.get('/categories')]);
+      setWarehouses(w.data); setItems(it.data.filter(i => i.is_stockable)); setItemsStock(st.data); setCategories(cats.data);
     } catch { if (!opts?.silent) toast.error('خطأ في تحميل البيانات'); }
   };
-  useEffect(() => { loadData(); }, []);
+  useEffect(() => { loadLookups(); }, []);
+  const list = useServerList('/stock/assemblies', { assembled: assembledFilter });
+  const loadData = (opts) => Promise.all([loadLookups(opts), list.reload(opts)]);
   useAutoRefresh(loadData);
 
   const openNewItem = () => {
@@ -148,9 +149,7 @@ export default function ItemAssemblyPage() {
     setShowModal(true);
   };
 
-  const assembledNames = [...new Set(assemblies.map(a => a.assembledItem?.name).filter(Boolean))].sort();
-  const filteredAssemblies = assemblies.filter(a => !assembledFilter || a.assembledItem?.name === assembledFilter);
-  const paged = usePaged(filteredAssemblies, assembledFilter);
+  const assembledNames = list.summary?.assembled || [];
 
   const handleDelete = async (id) => {
     if (!window.confirm('حذف عملية التركيب؟ سيتم إرجاع المكونات وسحب الصنف المركّب من المخزون.')) return;
@@ -181,8 +180,8 @@ export default function ItemAssemblyPage() {
             </th>
             <th>الوزن (كجم)</th><th>العدد</th><th>مخزن الإضافة</th><th>المكونات (الصنف - المخزن - الوزن/العدد)</th><th>إجراءات</th></tr></thead>
           <tbody>
-            {filteredAssemblies.length === 0 && <tr><td colSpan={7} className="text-center py-8 text-gray-400">لا توجد عمليات تركيب</td></tr>}
-            {paged.rows.map(a => (
+            {list.loaded && list.total === 0 && <tr><td colSpan={7} className="text-center py-8 text-gray-400">لا توجد عمليات تركيب</td></tr>}
+            {list.rows.map(a => (
               <tr key={a.id}>
                 <td>{a.date}</td>
                 <td className="font-bold">{a.assembledItem?.name || '-'}</td>
@@ -202,7 +201,7 @@ export default function ItemAssemblyPage() {
             ))}
           </tbody>
         </table>
-        <Pager paged={paged} noun="عملية" />
+        <Pager paged={list} noun="عملية" />
       </div>
 
       {showModal && (

@@ -10,7 +10,7 @@ import api from '../api/axios';
 import { shortageWarnings, negativeWarnings, withoutMovement, confirmWarnings } from '../utils/stockWarnings';
 import { useAuth } from '../hooks/useAuth';
 import { todayStr } from '../utils/today';
-import usePaged from '../hooks/usePaged';
+import useServerList from '../hooks/useServerList';
 import Pager from '../components/Pager';
 
 const emptyForm = { movement_type: 'إضافة', warehouse_id: '', item_id: '', quantity: '', weight: '', unit_price: '', date: todayStr(), description: '' };
@@ -24,7 +24,7 @@ export default function StockAdjustmentsPage() {
   const pageType = location.pathname === '/stock-issue' ? 'صرف' : location.pathname === '/stock-receive' ? 'إضافة' : null;
 
   const { can } = useAuth();
-  const [adjustments, setAdjustments] = useState([]);
+  const [editingRow, setEditingRow] = useState(null);   // the movement being edited, as it was
   const [warehouses, setWarehouses] = useState([]);
   const [items, setItems] = useState([]);
   const [search, setSearch] = useState('');
@@ -39,21 +39,19 @@ export default function StockAdjustmentsPage() {
   const selectedStock = form.item_id ? stockData.find(s => s.item_id === Number(form.item_id)) : null;
   const whStock = selectedStock && form.warehouse_id ? selectedStock.warehouses.find(w => w.warehouse_id === Number(form.warehouse_id)) : null;
 
-  const loadData = async (opts) => {
+  const loadLookups = async (opts) => {
     try {
-      const [adj, wh, it, st] = await Promise.all([api.get('/stock/adjustments'), api.get('/warehouses'), api.get('/items'), api.get('/stock/items-stock')]);
-      setAdjustments(adj.data); setWarehouses(wh.data); setItems(it.data); setStockData(st.data);
+      const [wh, it, st] = await Promise.all([api.get('/warehouses'), api.get('/items'), api.get('/stock/items-stock')]);
+      setWarehouses(wh.data); setItems(it.data); setStockData(st.data);
     } catch { if (!opts?.silent) toast.error('خطأ في تحميل البيانات'); }
   };
-  useEffect(() => { loadData(); }, []);
+  useEffect(() => { loadLookups(); }, []);
+  const list = useServerList('/stock/adjustments', { search, type: pageType || filterType });
+  const loadData = (opts) => Promise.all([loadLookups(opts), list.reload(opts)]);
   useAutoRefresh(loadData);
 
-  const filtered = adjustments.filter(a => {
-    const matchSearch = !search || a.Item?.name?.includes(search) || a.description?.includes(search);
-    const matchType = pageType ? a.movement_type === pageType : (!filterType || a.movement_type === filterType);
-    return matchSearch && matchType;
-  });
-  const paged = usePaged(filtered, [search, filterType, pageType]);
+
+
 
   const typeBadge = (t) => {
     if (t === 'إضافة') return <span className="badge badge-green">إضافة</span>;
@@ -63,6 +61,7 @@ export default function StockAdjustmentsPage() {
 
   const openEdit = (a) => {
     setEditing(a.id);
+    setEditingRow(a);
     setForm({ movement_type: a.movement_type, warehouse_id: a.warehouse_id ? String(a.warehouse_id) : '', item_id: String(a.item_id), quantity: a.quantity, weight: a.weight, unit_price: a.unit_price, date: a.date, description: a.description || '' });
     setShowModal(true);
   };
@@ -81,7 +80,7 @@ export default function StockAdjustmentsPage() {
       const warnings = negativeWarnings([line]);
       if (data.movement_type === 'صرف') {
         const balances = await api.get('/stock/balances').then(r => r.data).catch(() => null);
-        warnings.push(...shortageWarnings([line], withoutMovement(balances, editing ? adjustments.find(m => m.id === editing) : null), data.warehouse_id));
+        warnings.push(...shortageWarnings([line], withoutMovement(balances, editing ? editingRow : null), data.warehouse_id));
       }
       if (!confirmWarnings(warnings)) return;
     }
@@ -130,8 +129,8 @@ export default function StockAdjustmentsPage() {
           <table className="erp-table">
             <thead><tr><th>التاريخ</th><th>النوع</th><th>المخزن</th><th>الصنف</th><th>الوزن (كجم)</th><th>العدد</th><th>سعر الوحدة</th><th>الوصف</th><th>إجراءات</th></tr></thead>
             <tbody>
-              {filtered.length === 0 && <tr><td colSpan={9} className="text-center py-8 text-gray-400">لا توجد حركات</td></tr>}
-              {paged.rows.map(a => (
+              {list.loaded && list.total === 0 && <tr><td colSpan={9} className="text-center py-8 text-gray-400">لا توجد حركات</td></tr>}
+              {list.rows.map(a => (
                 <tr key={a.id}>
                   <td>{a.date}</td>
                   <td>{typeBadge(a.movement_type)}</td>
@@ -149,7 +148,7 @@ export default function StockAdjustmentsPage() {
               ))}
             </tbody>
           </table>
-          <Pager paged={paged} noun="حركة" />
+          <Pager paged={list} noun="حركة" />
         </div>
       </div>
 

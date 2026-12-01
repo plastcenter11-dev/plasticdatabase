@@ -5,6 +5,7 @@ const { Op } = require('sequelize');
 const { clean } = require('../utils/clean');
 const { lockStock } = require('../utils/stockOps');
 const { closedYearError } = require('../utils/financialYear');
+const { wantsPage, listPage, dateRange, like } = require('../utils/listPage');
 const { Stock, StockMovement, WarehouseTransfer, WarehouseTransferItem, ItemAssembly, ItemAssemblyComponent, Item, Warehouse, Category, ItemType, sequelize } = require('../models');
 
 // A manual stock movement dated inside a closed (or protected) financial year is refused, exactly like a
@@ -26,6 +27,18 @@ const MANUAL_ADJUSTMENT_TYPES = ['إضافة', 'صرف', 'تعديل جرد'];
 router.get('/adjustments', async (req, res) => {
   try {
     const where = { movement_type: req.query.type ? req.query.type : { [Op.in]: MANUAL_ADJUSTMENT_TYPES } };
+    if (wantsPage(req)) {
+      dateRange(req, where);
+      if (req.query.search) {
+        const match = { [Op.like]: like(req.query.search) };
+        where[Op.or] = [{ description: match }, { '$Item.name$': match }];
+      }
+      return res.json(await listPage(req, {
+        Model: StockMovement, where, order: [['id', 'DESC']],
+        include: [{ model: Item, attributes: ['id', 'code', 'name'] }, { model: Warehouse, attributes: ['id', 'name'] }],
+        idInclude: [{ model: Item, attributes: [], required: false }],
+      }));
+    }
     res.json(await StockMovement.findAll({ where, include: [{ model: Item, attributes: ['id', 'code', 'name'] }, { model: Warehouse, attributes: ['id', 'name'] }], order: [['id', 'DESC']] }));
   } catch (err) { res.status(errorStatus(err)).json({ error: describeError(err) }); }
 });
@@ -301,15 +314,26 @@ const expenseError = (components) => ((components || []).some(c => c.is_expense 
 
 router.get('/assemblies', async (req, res) => {
   try {
-    res.json(await ItemAssembly.findAll({
-      include: [
-        { model: Item, as: 'assembledItem', attributes: ['id', 'code', 'name'] },
-        Warehouse,
-        { model: Warehouse, as: 'outputWarehouse' },
-        { model: ItemAssemblyComponent, as: 'components', include: [{ model: Item, attributes: ['id', 'code', 'name'] }, Warehouse] },
-      ],
-      order: [['id', 'DESC']],
-    }));
+    const include = [
+      { model: Item, as: 'assembledItem', attributes: ['id', 'code', 'name'] },
+      Warehouse,
+      { model: Warehouse, as: 'outputWarehouse' },
+      { model: ItemAssemblyComponent, as: 'components', include: [{ model: Item, attributes: ['id', 'code', 'name'] }, Warehouse] },
+    ];
+    if (wantsPage(req)) {
+      const where = dateRange(req, {});
+      const { assembled } = req.query;
+      const page = await listPage(req, {
+        Model: ItemAssembly, where, include, order: [['id', 'DESC']],
+        idInclude: assembled ? [{ model: Item, as: 'assembledItem', attributes: [], required: true, where: { name: String(assembled) } }] : [],
+      });
+      // the choices of the "assembled item" header filter, from every assembly and not only this page
+      const [names] = await sequelize.query(
+        `SELECT DISTINCT i.name FROM item_assemblies a JOIN items i ON i.id = a.assembled_item_id ${req.query.from ? 'WHERE a.date >= :from ' : ''}ORDER BY i.name`,
+        { replacements: { from: String(req.query.from || '') } });
+      return res.json({ ...page, summary: { assembled: names.map(n => n.name) } });
+    }
+    res.json(await ItemAssembly.findAll({ include, order: [['id', 'DESC']] }));
   } catch (err) { res.status(errorStatus(err)).json({ error: describeError(err) }); }
 });
 

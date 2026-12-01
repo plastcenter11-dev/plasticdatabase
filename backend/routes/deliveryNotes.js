@@ -3,22 +3,48 @@ const { describeError, errorStatus } = require('../utils/errors');
 const { writeTransaction } = require('../utils/writeTransaction');
 const { DeliveryNote, DeliveryNoteItem, Customer, Item, SalesInvoice, SalesInvoiceItem, Stock, StockMovement, CashReceipt, Check, sequelize } = require('../models');
 const { closedYearError } = require('../utils/financialYear');
-const { QueryTypes } = require('sequelize');
+const { QueryTypes, Op } = require('sequelize');
 const { clean } = require('../utils/clean');
 const { nextNumber } = require('../utils/numbering');
 const { lockStock, lockMany } = require('../utils/stockOps');
 const { bump, lockParty } = require('../utils/balances');
 const { dateError } = require('../utils/dateGuard');
 const { listBalances } = require('../utils/stockBalances');
+const { wantsPage, listPage, dateRange, like } = require('../utils/listPage');
 
 const r2 = (n) => Math.round((Number(n) + Number.EPSILON) * 100) / 100;
 
+const NOTE_PARTS = [{ model: Customer, attributes: ['id', 'name'] }, { model: DeliveryNoteItem, as: 'items', include: [{ model: Item, attributes: ['id', 'code', 'name', 'sale_price'] }] }];
+
+// the screen's search, header filters and sorting, done by the database
+function notePage(req) {
+  const { search, status, party_id, item_id, sort, dir } = req.query;
+  const where = dateRange(req, {});
+  if (status) where.status = String(status);
+  if (party_id) where.customer_id = Number(party_id) || 0;
+  if (item_id) where.id = { [Op.in]: sequelize.literal(`(SELECT note_id FROM delivery_note_items WHERE item_id = ${Number(item_id) || 0})`) };
+  if (search) {
+    where[Op.or] = [
+      sequelize.where(sequelize.cast(sequelize.col('DeliveryNote.note_no'), 'CHAR'), { [Op.like]: like(search) }),
+      { '$Customer.name$': { [Op.like]: like(search) } },
+    ];
+  }
+  const d = dir === 'desc' ? 'DESC' : 'ASC';
+  const SORTS = {
+    note_no: ['note_no', d], date: ['date', d], customer: [Customer, 'name', d],
+    weight: [sequelize.literal('(SELECT COALESCE(SUM(w.net_weight), 0) FROM delivery_note_items w WHERE w.note_id = `DeliveryNote`.`id`)'), d],
+    status: [sequelize.literal('CAST(`DeliveryNote`.`status` AS CHAR)'), d],
+  };
+  return listPage(req, {
+    Model: DeliveryNote, where, include: NOTE_PARTS, idInclude: [{ model: Customer, attributes: [], required: false }],
+    order: [...(Object.hasOwn(SORTS, sort) ? [SORTS[sort]] : []), ['id', 'DESC']],
+  });
+}
+
 router.get('/', async (req, res) => {
   try {
-    res.json(await DeliveryNote.findAll({
-      include: [{ model: Customer, attributes: ['id', 'name'] }, { model: DeliveryNoteItem, as: 'items', include: [{ model: Item, attributes: ['id', 'code', 'name', 'sale_price'] }] }],
-      order: [['id', 'DESC']],
-    }));
+    if (wantsPage(req)) return res.json(await notePage(req));
+    res.json(await DeliveryNote.findAll({ include: NOTE_PARTS, order: [['id', 'DESC']] }));
   } catch (err) { res.status(errorStatus(err)).json({ error: describeError(err) }); }
 });
 

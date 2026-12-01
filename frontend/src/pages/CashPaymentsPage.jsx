@@ -8,7 +8,7 @@ import { MdAdd, MdDelete, MdSearch } from 'react-icons/md';
 import api from '../api/axios';
 import { useAuth } from '../hooks/useAuth';
 import { todayStr } from '../utils/today';
-import usePaged from '../hooks/usePaged';
+import useServerList from '../hooks/useServerList';
 import Pager from '../components/Pager';
 
 const today = () => todayStr();
@@ -20,29 +20,27 @@ const balanceTone = (b) => Number(b) > 0 ? 'bg-red-50 text-red-700' : Number(b) 
 // (what the customer owes goes up).
 export default function CashPaymentsPage() {
   const { can } = useAuth();
-  const [payments, setPayments] = useState([]);
   const [suppliers, setSuppliers] = useState([]);
   const [customers, setCustomers] = useState([]);
   const [search, setSearch] = useState('');
   const [showModal, setShowModal] = useState(false);
   const [form, setForm] = useState(emptyForm());
 
-  const loadData = async (opts) => {
+  const loadLookups = async (opts) => {
     try {
-      const [p, s, c] = await Promise.all([api.get('/finance/cash-payments'), api.get('/suppliers'), api.get('/customers')]);
-      setPayments(p.data); setSuppliers(s.data); setCustomers(c.data);
+      const [s, c] = await Promise.all([api.get('/suppliers'), api.get('/customers')]);
+      setSuppliers(s.data); setCustomers(c.data);
     } catch { if (!opts?.silent) toast.error('خطأ في تحميل البيانات'); }
   };
-  useEffect(() => { loadData(); }, []);
+  useEffect(() => { loadLookups(); }, []);
+  const list = useServerList('/finance/cash-payments', { search });
+  const loadData = (opts) => Promise.all([loadLookups(opts), list.reload(opts)]);
   useAutoRefresh(loadData);
 
-  const filtered = payments.filter(p => {
-    if (!search) return true;
-    return p.payment_no?.includes(search) || p.Supplier?.name?.includes(search) || p.Customer?.name?.includes(search);
-  });
-  const paged = usePaged(filtered, search);
 
-  const totalAmount = payments.reduce((s, p) => s + Number(p.amount), 0);
+
+
+  const totalAmount = list.summary?.total ?? 0;
   const toCustomer = form.party_type === 'customer';
   const selectedSupplier = suppliers.find(s => s.id === Number(form.supplier_id));
   const selectedCustomer = customers.find(c => c.id === Number(form.customer_id));
@@ -80,7 +78,7 @@ export default function CashPaymentsPage() {
       </div>
 
       <div className="grid grid-cols-2 gap-3 max-w-md">
-        <div className="stat-card"><p className="text-sm text-gray-500">عدد المدفوعات</p><p className="text-lg font-bold">{payments.length}</p></div>
+        <div className="stat-card"><p className="text-sm text-gray-500">عدد المدفوعات</p><p className="text-lg font-bold">{(list.summary?.count ?? 0).toLocaleString()}</p></div>
         <div className="stat-card"><p className="text-sm text-gray-500">إجمالي المدفوعات</p><p className="text-lg font-bold text-danger">{totalAmount.toLocaleString()} ج.م</p></div>
       </div>
 
@@ -93,8 +91,8 @@ export default function CashPaymentsPage() {
         <table className="erp-table">
           <thead><tr><th>رقم الإيصال</th><th>التاريخ</th><th>المورد / العميل</th><th>المبلغ</th><th>طريقة الدفع</th><th>ملاحظات</th><th>إجراءات</th></tr></thead>
           <tbody>
-            {filtered.length === 0 && <tr><td colSpan={7} className="text-center py-8 text-gray-400">لا توجد مدفوعات</td></tr>}
-            {paged.rows.map(p => (
+            {list.loaded && list.total === 0 && <tr><td colSpan={7} className="text-center py-8 text-gray-400">لا توجد مدفوعات</td></tr>}
+            {list.rows.map(p => (
               <tr key={p.id}>
                 <td className="font-mono text-sm">{p.payment_no}</td>
                 <td>{p.date}</td>
@@ -111,7 +109,7 @@ export default function CashPaymentsPage() {
             ))}
           </tbody>
         </table>
-        <Pager paged={paged} noun="دفعة" />
+        <Pager paged={list} noun="دفعة" />
       </div>
 
       {showModal && (
