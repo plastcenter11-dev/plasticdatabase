@@ -22,6 +22,9 @@ const PATCHES = [
 // Indexes added after the table existed. A unique one is only added when the data already satisfies it.
 const INDEX_PATCHES = [
   { table: 'stocks', name: 'uq_stock_item_warehouse', columns: ['item_id', 'warehouse_id'], unique: true },
+  // A document's stock movements are found by its number (returns, assemblies, transfers, the integrity test):
+  // without this each of those searched every movement ever made.
+  { table: 'stock_movements', name: 'ix_movement_reference', columns: ['reference', 'movement_type'], unique: false },
 ];
 
 async function applySchemaPatches(sequelize) {
