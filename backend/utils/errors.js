@@ -10,7 +10,8 @@ const FIELD_LABELS = {
   date: 'التاريخ', amount: 'المبلغ', quantity: 'العدد', weight: 'الوزن', price: 'السعر', total: 'الإجمالي',
   description: 'الوصف', customer_id: 'العميل', supplier_id: 'المورد', item_id: 'الصنف', warehouse_id: 'المخزن',
   party_id: 'الطرف', party_type: 'نوع الطرف', due_date: 'تاريخ الاستحقاق', movement_type: 'نوع الحركة',
-  start_date: 'تاريخ البداية', end_date: 'تاريخ النهاية',
+  start_date: 'تاريخ البداية', end_date: 'تاريخ النهاية', balance: 'الرصيد', subtotal: 'الإجمالي قبل الضريبة',
+  tax_amount: 'الضريبة', paid: 'المدفوع', remaining: 'المتبقي', discount: 'الخصم', net_weight: 'الوزن الصافي', gross_weight: 'الوزن القائم',
 };
 
 const label = (path) => {
@@ -33,10 +34,28 @@ function isConnectionError(err) {
 const CONFLICT = 'حصل تعارض مع حفظ آخر في نفس اللحظة، حاول مرة أخرى';
 const isLockConflict = (err) => ['ER_LOCK_DEADLOCK', 'ER_LOCK_WAIT_TIMEOUT'].includes(err?.parent?.code || err?.original?.code || err?.code);
 
+// a value the database cannot hold: a number with more than 10 digits before the point, a date that does not exist,
+// a text that is too long. The person typed it, so the person is told which field and what to do (and nothing was saved)
+const dbCode = (err) => err?.parent?.code || err?.original?.code || err?.code;
+const columnOf = (err) => { const m = /column '([^']+)'/.exec(err?.parent?.sqlMessage || err?.original?.sqlMessage || err?.message || ''); return m ? (FIELD_LABELS[m[1]] || '') : ''; };
+function badValue(err) {
+  const code = dbCode(err);
+  const text = err?.parent?.sqlMessage || err?.original?.sqlMessage || err?.message || '';
+  const field = columnOf(err);
+  const of = field ? ` في «${field}»` : '';
+  if (code === 'ER_WARN_DATA_OUT_OF_RANGE' || code === 'ER_DATA_OUT_OF_RANGE' || /Out of range value/i.test(text)) return `الرقم${of} كبير جدًا: أكبر رقم يقبله البرنامج هو 9,999,999,999.99`;
+  if (code === 'ER_DATA_TOO_LONG' || /Data too long/i.test(text)) return `النص${of} أطول من المسموح`;
+  if (/Incorrect date|Incorrect datetime/i.test(text) || /Invalid date/i.test(text)) return `التاريخ${of && field !== 'التاريخ' ? of : ''} غير صحيح (مثلًا يوم غير موجود في الشهر)`;
+  if (code === 'ER_TRUNCATED_WRONG_VALUE_FOR_FIELD' || code === 'ER_TRUNCATED_WRONG_VALUE' || /Incorrect (decimal|integer|double) value/i.test(text)) return `القيمة${of} غير صحيحة`;
+  return null;
+}
+
 function describeError(err) {
   if (!err) return 'خطأ';
   if (isConnectionError(err)) { console.error('Database unavailable:', err.message); return DB_UNAVAILABLE; }
   if (isLockConflict(err)) { console.error('Lock conflict:', err.message); return CONFLICT; }
+  const bad = badValue(err);
+  if (bad) { console.error('Value the database cannot hold:', err.message); return bad; }
   const first = err.errors && err.errors[0];
   switch (err.name) {
     case 'SequelizeUniqueConstraintError': {
@@ -67,6 +86,7 @@ function errorStatus(err) {
   if (err && Number.isInteger(err.status)) return err.status;
   if (isConnectionError(err)) return 503;
   if (isLockConflict(err)) return 409;
+  if (badValue(err)) return 400;
   return err && (err.name === 'SequelizeUniqueConstraintError' || err.name === 'SequelizeValidationError') ? 400 : 500;
 }
 
