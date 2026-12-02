@@ -51,6 +51,9 @@ if (-not $DryRun -and -not ($Force -and -not $DropDatabase) -and ($DropDatabase 
 
 # ---- 1. stop the server ------------------------------------------------------------------------
 Step '1/5 Stop the server'
+Do-It 'remove the guard task first (it would start the server again)' {
+  if (Get-ScheduledTask -TaskName 'PlasticDB Watchdog' -ErrorAction SilentlyContinue) { Unregister-ScheduledTask -TaskName 'PlasticDB Watchdog' -Confirm:$false }
+}
 Do-It 'stop the task and any server.js of this folder' {
   Stop-ScheduledTask -TaskName 'PlasticDB Server' -ErrorAction SilentlyContinue
   Get-CimInstance Win32_Process -Filter "Name='node.exe'" | Where-Object { $_.CommandLine -match 'server\.js' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
@@ -58,7 +61,7 @@ Do-It 'stop the task and any server.js of this folder' {
 
 # ---- 2. tasks ----------------------------------------------------------------------------------
 Step '2/5 Windows tasks'
-foreach ($t in 'PlasticDB Server', 'PlasticDB Daily Backup') {
+foreach ($t in 'PlasticDB Server', 'PlasticDB Daily Backup', 'PlasticDB Watchdog') {
   if (Get-ScheduledTask -TaskName $t -ErrorAction SilentlyContinue) { Do-It "remove the task '$t'" { Unregister-ScheduledTask -TaskName $t -Confirm:$false } }
   else { Write-Host "   no task '$t'." }
 }

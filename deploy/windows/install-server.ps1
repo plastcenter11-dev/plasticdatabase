@@ -6,7 +6,8 @@
   What it does (every step is safe to repeat):
     1. builds the screens (frontend\dist) and installs the backend packages
     2. makes backend\.env production-ready (a strong JWT_SECRET, NODE_ENV=production); the old .env is copied first
-    3. registers the Windows scheduled task "PlasticDB Server": starts with the machine, restarts itself if it stops
+    3. registers the Windows scheduled task "PlasticDB Server": starts with the machine; and the task "PlasticDB Watchdog",
+       which every minute starts the server again if it is down (Windows' own restart setting does not do it after a kill)
     4. stops this machine from going to sleep (a sleeping server stops every branch)
     5. opens port 3001 ONLY to the private VPN range (Tailscale 100.64.0.0/10), not to the internet
     6. puts a "PlasticDB" shortcut on the desktop and waits until the server answers
@@ -86,6 +87,9 @@ Do-It 'register the task (starts with the machine, restarts every minute if it s
   $set  = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit ([TimeSpan]::Zero) -RestartCount 999 -RestartInterval (New-TimeSpan -Minutes 1) -StartWhenAvailable
   $pri  = New-ScheduledTaskPrincipal -UserId 'SYSTEM' -LogonType ServiceAccount -RunLevel Highest
   Register-ScheduledTask -TaskName $taskName -Action $act -Trigger $trig -Settings $set -Principal $pri -Force | Out-Null
+}
+Do-It 'register the guard task "PlasticDB Watchdog" (starts the server again within a minute if it is down)' {
+  & (Join-Path $PSScriptRoot 'register-watchdog.ps1') -Port $Port
 }
 
 # ---- 4. no sleep ------------------------------------------------------------------------------

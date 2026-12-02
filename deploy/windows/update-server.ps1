@@ -19,6 +19,7 @@ $root    = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 $backend = Join-Path $root 'backend'
 $front   = Join-Path $root 'frontend'
 $taskName = 'PlasticDB Server'
+$lockFile = Join-Path $root 'logs/maintenance.lock'   # tells the watchdog task: the server is down on purpose
 
 # npm and vite write progress and warnings to the error stream; with ErrorActionPreference=Stop Windows
 # PowerShell 5.1 would turn each of those lines into a fatal error. Native commands are judged by exit code only.
@@ -75,6 +76,8 @@ $node = (Get-Command node).Source
 Native { & $node (Join-Path $backend 'scripts\backup.js') }; if ($LASTEXITCODE) { throw 'The backup failed: nothing was changed.' }
 
 # From here on the server may be down: whatever fails, the catch below starts it again.
+New-Item -ItemType Directory -Force (Split-Path $lockFile) | Out-Null
+Set-Content -Path $lockFile -Value (Get-Date -Format s) -Encoding ascii
 try {
   Step '3/6 Stop the server'
   Stop-Server
@@ -90,6 +93,9 @@ try {
   if ($inv) { throw 'The accounting check found errors with the new version.' }
   Set-Content -Path $builtFile -Value $after -Encoding ascii
   Write-Host "`nUpdated to $after and healthy." -ForegroundColor Green
+  Remove-Item $lockFile -Force -ErrorAction SilentlyContinue
+  # the guard that starts the server again if it ever goes down (a failure here never fails the update)
+  try { & (Join-Path $PSScriptRoot 'register-watchdog.ps1') -Port $Port } catch { Write-Host "   (the guard task could not be registered: $($_.Exception.Message))" -ForegroundColor Yellow }
 }
 catch {
   Write-Host "`nFAILED: $($_.Exception.Message)`nPutting the previous version back..." -ForegroundColor Red
@@ -98,5 +104,6 @@ catch {
   try { Run-Git reset --hard $before; Build-All } catch { Write-Host $_.Exception.Message -ForegroundColor Red }
   Start-ScheduledTask -TaskName $taskName
   if (Wait-Server) { Write-Host "Back on $before and running." -ForegroundColor Yellow } else { Write-Host 'The old version did not start either: read logs\app.log and restore the backup if needed.' -ForegroundColor Red }
+  Remove-Item $lockFile -Force -ErrorAction SilentlyContinue
   exit 1
 }
