@@ -6,6 +6,7 @@ import SearchableSelect from '../components/SearchableSelect';
 import { MdAdd, MdDelete } from 'react-icons/md';
 import api from '../api/axios';
 import { useAuth } from '../hooks/useAuth';
+import { money } from '../utils/money';
 
 const emptyForm = { party_type: 'customer', party_id: '', debit: '', credit: '' };
 
@@ -82,8 +83,8 @@ export default function OpeningBalancesPage() {
                 <td className="text-gray-400">{i + 1}</td>
                 <td>{b.party_type === 'customer' ? <span className="badge badge-blue">عميل</span> : <span className="badge badge-yellow">مورد</span>}</td>
                 <td className="font-medium">{getPartyName(b)}</td>
-                <td className="text-red-600 font-bold">{Number(b.debit) ? Number(b.debit).toLocaleString() + ' ج.م' : '-'}</td>
-                <td className="text-green-600 font-bold">{Number(b.credit) ? Number(b.credit).toLocaleString() + ' ج.م' : '-'}</td>
+                <td className="text-red-600 font-bold">{Number(b.debit) ? money(b.debit) + ' ج.م' : '-'}</td>
+                <td className="text-green-600 font-bold">{Number(b.credit) ? money(b.credit) + ' ج.م' : '-'}</td>
                 <td>{can('financial_years', 'delete') && <button onClick={() => handleDelete(b.id)} className="erp-btn erp-btn-danger py-1 px-2 text-xs"><MdDelete size={14} /></button>}</td>
               </tr>
             ))}

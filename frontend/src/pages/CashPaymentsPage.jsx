@@ -4,12 +4,17 @@ import useAutoRefresh from '../hooks/useAutoRefresh';
 import { toast } from 'react-toastify';
 import Modal from '../components/Modal';
 import SearchableSelect from '../components/SearchableSelect';
-import { MdAdd, MdDelete, MdSearch } from 'react-icons/md';
+import { MdAdd, MdDelete, MdSearch, MdEdit, MdPrint } from 'react-icons/md';
 import api from '../api/axios';
 import { useAuth } from '../hooks/useAuth';
 import { todayStr } from '../utils/today';
 import useServerList from '../hooks/useServerList';
 import Pager from '../components/Pager';
+import DateInput from '../components/DateInput';
+import { fmtDate } from '../utils/dates';
+import { money } from '../utils/money';
+import useCompanyInfo from '../hooks/useCompanyInfo';
+import { printVoucher } from '../utils/voucher';
 
 const today = () => todayStr();
 const emptyForm = () => ({ party_type: 'supplier', supplier_id: '', customer_id: '', amount: '', payment_method: 'نقدي', date: today(), notes: '' });
@@ -25,6 +30,8 @@ export default function CashPaymentsPage() {
   const [search, setSearch] = useState('');
   const [showModal, setShowModal] = useState(false);
   const [form, setForm] = useState(emptyForm());
+  const [editingId, setEditingId] = useState(null);
+  const company = useCompanyInfo();
 
   const loadLookups = async (opts) => {
     try {
@@ -46,19 +53,40 @@ export default function CashPaymentsPage() {
   const selectedCustomer = customers.find(c => c.id === Number(form.customer_id));
 
   // an empty screen for a new record (the "new" button, and again after each new record is saved)
-  const openFresh = () => { setForm(emptyForm()); setShowModal(true); };
+  const openFresh = () => { setEditingId(null); setForm(emptyForm()); setShowModal(true); };
+  const openEdit = (p) => {
+    setEditingId(p.id);
+    setForm({
+      party_type: p.customer_id ? 'customer' : 'supplier', supplier_id: String(p.supplier_id || ''), customer_id: String(p.customer_id || ''),
+      amount: String(p.amount), payment_method: p.payment_method || 'نقدي', date: String(p.date).slice(0, 10), notes: p.notes || '',
+    });
+    setShowModal(true);
+  };
+  const handlePrint = (p) => printVoucher({
+    company, title: p.customer_id ? 'إذن صرف نقدية (رد للعميل)' : 'إذن صرف نقدية', number: p.payment_no, date: p.date,
+    partyLabel: 'صرفنا إلى السيد / السادة', partyName: p.Customer?.name || p.Supplier?.name, amount: p.amount,
+    rows: [['طريقة الدفع', p.payment_method]], notes: p.notes,
+  });
+  // while editing, the old payment is already in the balance: the preview takes it back out first
+  const editingOld = editingId ? list.rows.find(r => r.id === editingId) : null;
+  const oldFor = (field) => (editingOld && Number(editingOld[field]) === Number(form[field]) ? Number(editingOld.amount) : 0);
 
   const handleSave = async (e) => {
     e.preventDefault();
     if (!(toCustomer ? form.customer_id : form.supplier_id) || !form.amount) return toast.error('أكمل البيانات');
     try {
       const { party_type, ...rest } = form;
-      await api.post('/finance/cash-payments', {
+      const body = {
         ...rest,
         amount: Number(form.amount),
         supplier_id: toCustomer ? null : Number(form.supplier_id),
         customer_id: toCustomer ? Number(form.customer_id) : null,
-      });
+      };
+      if (editingId) {
+        await api.put(`/finance/cash-payments/${editingId}`, body);
+        toast.success('تم تعديل الدفع'); loadData(); setShowModal(false); return;
+      }
+      await api.post('/finance/cash-payments', body);
       toast.success(toCustomer ? 'تم تسجيل رد الفلوس للعميل' : 'تم تسجيل الدفع');
       loadData(); saveAndNew(() => setShowModal(false), openFresh);
     } catch (err) { toast.error(err.response?.data?.error || 'خطأ'); }
@@ -95,16 +123,20 @@ export default function CashPaymentsPage() {
             {list.rows.map(p => (
               <tr key={p.id}>
                 <td className="font-mono text-sm">{p.payment_no}</td>
-                <td>{p.date}</td>
+                <td className="whitespace-nowrap">{fmtDate(p.date)}</td>
                 <td className="font-medium">
                   {p.Customer
                     ? <>{p.Customer.name} <span className="badge badge-gray">عميل — رد نقدية</span></>
                     : (p.Supplier?.name || '-')}
                 </td>
-                <td className="font-bold text-danger">{Number(p.amount).toLocaleString()} ج.م</td>
+                <td className="font-bold text-danger whitespace-nowrap">{money(p.amount)} ج.م</td>
                 <td><span className="badge badge-blue">{p.payment_method}</span></td>
                 <td className="text-sm text-gray-500">{p.notes}</td>
-                <td>{can('cash_payments', 'delete') && <button onClick={() => handleDelete(p.id)} className="erp-btn erp-btn-danger py-1 px-2 text-xs"><MdDelete size={14} /></button>}</td>
+                <td><div className="flex gap-1">
+                  <button onClick={() => handlePrint(p)} title="طباعة إذن الصرف" className="erp-btn erp-btn-outline py-1 px-2 text-xs"><MdPrint size={14} /></button>
+                  {can('cash_payments', 'edit') && <button onClick={() => openEdit(p)} title="تعديل" className="erp-btn erp-btn-outline py-1 px-2 text-xs"><MdEdit size={14} /></button>}
+                  {can('cash_payments', 'delete') && <button onClick={() => handleDelete(p.id)} title="حذف" className="erp-btn erp-btn-danger py-1 px-2 text-xs"><MdDelete size={14} /></button>}
+                </div></td>
               </tr>
             ))}
           </tbody>
@@ -113,7 +145,7 @@ export default function CashPaymentsPage() {
       </div>
 
       {showModal && (
-        <Modal title="دفع نقدي جديد" onClose={() => setShowModal(false)} width="max-w-md">
+        <Modal title={editingId ? `تعديل دفع ${editingOld?.payment_no || ''}` : 'دفع نقدي جديد'} onClose={() => setShowModal(false)} width="max-w-md">
           <form onSubmit={handleSave} className="space-y-3">
             <div>
               <label className="form-label">الدفع إلى</label>
@@ -132,9 +164,9 @@ export default function CashPaymentsPage() {
                 </SearchableSelect>
                 {selectedSupplier && (
                   <div className={`mt-1.5 text-sm rounded-lg px-3 py-1.5 space-y-0.5 ${balanceTone(selectedSupplier.balance)}`}>
-                    <div>رصيد المورد الحالي: <strong>{Number(selectedSupplier.balance).toLocaleString()} ج.م</strong></div>
+                    <div>رصيد المورد الحالي: <strong>{money(selectedSupplier.balance)} ج.م</strong></div>
                     {Number(form.amount) > 0 && (
-                      <div>الرصيد المتوقع بعد الدفعة: <strong>{(Number(selectedSupplier.balance) - Number(form.amount)).toLocaleString()} ج.م</strong></div>
+                      <div>الرصيد المتوقع بعد الدفعة: <strong>{money(Number(selectedSupplier.balance) - Number(form.amount) + oldFor('supplier_id'))} ج.م</strong></div>
                     )}
                   </div>
                 )}
@@ -148,9 +180,9 @@ export default function CashPaymentsPage() {
                 </SearchableSelect>
                 {selectedCustomer && (
                   <div className={`mt-1.5 text-sm rounded-lg px-3 py-1.5 space-y-0.5 ${balanceTone(selectedCustomer.balance)}`}>
-                    <div>رصيد العميل الحالي: <strong>{Number(selectedCustomer.balance).toLocaleString()} ج.م</strong></div>
+                    <div>رصيد العميل الحالي: <strong>{money(selectedCustomer.balance)} ج.م</strong></div>
                     {Number(form.amount) > 0 && (
-                      <div>الرصيد المتوقع بعد رد الفلوس: <strong>{(Number(selectedCustomer.balance) + Number(form.amount)).toLocaleString()} ج.م</strong></div>
+                      <div>الرصيد المتوقع بعد رد الفلوس: <strong>{money(Number(selectedCustomer.balance) + Number(form.amount) - oldFor('customer_id'))} ج.م</strong></div>
                     )}
                   </div>
                 )}
@@ -159,7 +191,7 @@ export default function CashPaymentsPage() {
 
             <div className="grid grid-cols-2 gap-3">
               <div><label className="form-label">المبلغ *</label><input type="number" className="erp-input" required value={form.amount} onChange={e => setForm({ ...form, amount: e.target.value })} /></div>
-              <div><label className="form-label">التاريخ</label><input type="date" className="erp-input" value={form.date} onChange={e => setForm({ ...form, date: e.target.value })} /></div>
+              <div><label className="form-label">التاريخ</label><DateInput className="erp-input" value={form.date} onChange={e => setForm({ ...form, date: e.target.value })} /></div>
             </div>
             <div>
               <label className="form-label">طريقة الدفع</label>

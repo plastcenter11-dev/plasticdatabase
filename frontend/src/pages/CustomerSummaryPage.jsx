@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { MdPrint } from 'react-icons/md';
 import api from '../api/axios';
+import { money } from '../utils/money';
 
 export default function CustomerSummaryPage() {
   const [customers, setCustomers] = useState([]);
@@ -31,7 +32,7 @@ export default function CustomerSummaryPage() {
                 <td className="text-gray-400">{i + 1}</td>
                 <td className="font-medium">{c.name}</td>
                 <td className="font-mono text-sm">{c.phone}</td>
-                <td className={Number(c.balance) > 0 ? 'text-danger font-bold' : 'text-success font-bold'}>{Number(c.balance).toLocaleString()} ج.م</td>
+                <td className={Number(c.balance) > 0 ? 'text-danger font-bold' : 'text-success font-bold'}>{money(c.balance)} ج.م</td>
                 <td>{c.is_active ? <span className="badge badge-green">نشط</span> : <span className="badge badge-gray">غير نشط</span>}</td>
               </tr>
             ))}

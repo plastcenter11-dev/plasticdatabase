@@ -11,6 +11,8 @@ import { useAuth } from '../hooks/useAuth';
 import { todayStr } from '../utils/today';
 import usePaged from '../hooks/usePaged';
 import Pager from '../components/Pager';
+import DateInput from '../components/DateInput';
+import { fmtDate } from '../utils/dates';
 
 export default function WarehouseTransfersPage() {
   const { can } = useAuth();
@@ -100,7 +102,7 @@ export default function WarehouseTransfersPage() {
             {transfers.length === 0 && <tr><td colSpan={6} className="text-center py-8 text-gray-400">لا توجد تحويلات</td></tr>}
             {paged.rows.map(t => (
               <tr key={t.id}>
-                <td>{t.date}</td>
+                <td className="whitespace-nowrap">{fmtDate(t.date)}</td>
                 <td className="font-medium">{t.fromWarehouse?.name || '-'}</td>
                 <td className="font-medium">{t.toWarehouse?.name || '-'}</td>
                 <td>{(t.items || []).map((item, i) => <div key={i} className="text-sm">{item.Item?.name || '-'} — وزن: {Number(item.weight).toLocaleString()} كجم | عدد: {Number(item.quantity).toLocaleString()}</div>)}</td>
@@ -124,7 +126,7 @@ export default function WarehouseTransfersPage() {
             <div className="grid grid-cols-3 gap-3">
               <div><label className="form-label">من مخزن *</label><SearchableSelect className="erp-input" required value={form.from_warehouse_id} onChange={e => setForm({ ...form, from_warehouse_id: e.target.value })}><option value="">— اختر —</option>{warehouses.map(w => <option key={w.id} value={w.id}>{w.name}</option>)}</SearchableSelect></div>
               <div><label className="form-label">إلى مخزن *</label><SearchableSelect className="erp-input" required value={form.to_warehouse_id} onChange={e => setForm({ ...form, to_warehouse_id: e.target.value })}><option value="">— اختر —</option>{warehouses.map(w => <option key={w.id} value={w.id}>{w.name}</option>)}</SearchableSelect></div>
-              <div><label className="form-label">التاريخ</label><input type="date" className="erp-input" value={form.date} onChange={e => setForm({ ...form, date: e.target.value })} /></div>
+              <div><label className="form-label">التاريخ</label><DateInput className="erp-input" value={form.date} onChange={e => setForm({ ...form, date: e.target.value })} /></div>
             </div>
             <div>
               <div className="flex items-center justify-between mb-2"><label className="form-label mb-0">الأصناف</label><button type="button" onClick={addFormItem} className="erp-btn erp-btn-outline py-1 px-2 text-xs">+ صنف</button></div>

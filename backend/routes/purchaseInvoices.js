@@ -8,7 +8,7 @@ const { closedYearError } = require('../utils/financialYear');
 const { missingWarehouseError } = require('../utils/invoiceWarehouse');
 const { clean } = require('../utils/clean');
 const { computeInvoice } = require('../utils/invoiceMath');
-const { nextNumber } = require('../utils/numbering');
+const { nextNumber, isDraftNumber, draftPlaceholder, draftNumberFor } = require('../utils/numbering');
 const { lockStock, lockMany } = require('../utils/stockOps');
 const { bump } = require('../utils/balances');
 const { dateError } = require('../utils/dateGuard');
@@ -45,8 +45,11 @@ router.post('/', async (req, res) => {
     if (closedErr) { await t.rollback(); return res.status(400).json({ error: closedErr }); }
     const numErr = await invoiceNumberError(data, t);
     if (numErr) { await t.rollback(); return res.status(400).json({ error: numErr }); }
-    data.invoice_no = data.invoice_no || await nextNumber('PI', t);
+    // no number typed: a draft number now, the real PI- number when it is posted (no gaps from deleted drafts)
+    const autoNumber = !String(data.invoice_no || '').trim();
+    if (autoNumber) data.invoice_no = draftPlaceholder();
     const inv = await PurchaseInvoice.create(data, { transaction: t });
+    if (autoNumber) await inv.update({ invoice_no: draftNumberFor(inv.id) }, { transaction: t });
     if (items?.length) await PurchaseInvoiceItem.bulkCreate(items.map(i => ({ ...i, invoice_id: inv.id })), { transaction: t });
     await t.commit();
     res.status(201).json(await PurchaseInvoice.findByPk(inv.id, { include: [{ model: PurchaseInvoiceItem, as: 'items' }] }));
@@ -115,7 +118,8 @@ router.post('/:id/post', async (req, res) => {
     const whErr = await missingWarehouseError(inv, t);
     if (whErr) { await t.rollback(); return res.status(400).json({ error: whErr }); }
 
-    await inv.update({ status: 'posted' }, { transaction: t });
+    // the real invoice number is given now (a draft only had a temporary one)
+    await inv.update({ status: 'posted', ...(isDraftNumber(inv.invoice_no) ? { invoice_no: await nextNumber('PI', t) } : {}) }, { transaction: t });
 
     // Update supplier balance: add remaining (total - paid) to balance
     const remaining = Number(inv.total || 0) - Number(inv.paid || 0);

@@ -15,6 +15,9 @@ import { useOptions } from '../hooks/useOptions';
 import { invoiceTotals, expectedBalance as balanceAfter, round2 } from '../utils/invoiceCalc';
 import { todayStr } from '../utils/today';
 import { html, printPage } from '../utils/printPage';
+import DateInput from '../components/DateInput';
+import { fmtDate } from '../utils/dates';
+import { money } from '../utils/money';
 
 const emptyItem = { item_id: '', quantity: '', weight: '', price: '', discount: 0 };
 const emptyNewItem = { code: '', name: '', category_id: '', unit: 'كيلو', purchase_price: '', reorder_level: '' };
@@ -197,14 +200,14 @@ export default function PurchaseInvoicePage() {
     table{width:100%;border-collapse:collapse;margin:20px 0}th,td{border:1px solid #333;padding:8px;text-align:right}
     th{background:#f0f0f0}.totals{margin-top:15px;text-align:left;font-size:14px}.totals div{margin:4px 0}.total-line{font-size:18px;font-weight:bold}</style></head><body>
     <h1>فاتورة شراء</h1>
-    <div class="info"><span>رقم الفاتورة: <strong>${inv.invoice_no}</strong></span><span>المورد: <strong>${sup}</strong></span><span>التاريخ: ${inv.date}</span></div>
+    <div class="info"><span>رقم الفاتورة: <strong>${inv.invoice_no}</strong></span><span>المورد: <strong>${sup}</strong></span><span>التاريخ: ${fmtDate(inv.date)}</span></div>
     <table><thead><tr><th>#</th><th>الصنف</th><th>الوزن (كجم)</th><th>العدد</th><th>السعر</th><th>الخصم</th><th>الإجمالي</th></tr></thead>
-    <tbody>${invItems.map((item, i) => html`<tr><td>${i+1}</td><td>${item.Item?.name || '-'}</td><td>${Number(item.weight || 0) > 0 ? Number(item.weight).toLocaleString() : '—'}</td><td>${Number(item.quantity).toLocaleString()}</td><td>${item.price}</td><td>${item.discount}</td><td>${Number(item.total).toLocaleString()}</td></tr>`)}</tbody></table>
+    <tbody>${invItems.map((item, i) => html`<tr><td>${i+1}</td><td>${item.Item?.name || '-'}</td><td>${Number(item.weight || 0) > 0 ? Number(item.weight).toLocaleString() : '—'}</td><td>${Number(item.quantity).toLocaleString()}</td><td>${money(item.price)}</td><td>${Number(item.discount) ? `${Number(item.discount)}%` : "—"}</td><td>${money(item.total)}</td></tr>`)}</tbody></table>
     <div class="totals">
-    <div>الإجمالي قبل الخصم والضريبة: ${Number(inv.subtotal || 0).toLocaleString()} ج.م</div>
+    <div>الإجمالي قبل الخصم والضريبة: ${money(inv.subtotal)} ج.م</div>
     ${Number(inv.discount || 0) > 0 ? html`<div>الخصم: - ${Number(inv.discount).toLocaleString()} ج.م</div>` : ''}
-    ${Number(inv.tax_amount || 0) > 0 ? html`<div>الضريبة (${inv.tax_rate}%): + ${Number(inv.tax_amount).toLocaleString()} ج.م</div>` : ''}
-    <div class="total-line">الإجمالي: ${Number(inv.total).toLocaleString()} ج.م</div>
+    ${Number(inv.tax_amount || 0) > 0 ? html`<div>الضريبة (${inv.tax_rate}%): + ${money(inv.tax_amount)} ج.م</div>` : ''}
+    <div class="total-line">الإجمالي: ${money(inv.total)} ج.م</div>
     </div></body></html>`;
     printPage(printContent);
   };
@@ -221,8 +224,8 @@ export default function PurchaseInvoicePage() {
 
       <div className="flex gap-3 flex-wrap">
         <div className="relative flex-1 min-w-[200px]"><MdSearch className="absolute right-3 top-2.5 text-gray-400" size={20} /><input className="erp-input pr-10" placeholder="بحث..." value={search} onChange={e => { setSearch(e.target.value); setPage(1); }} /></div>
-        <label className="flex items-center gap-1 text-sm text-gray-500">من <input type="date" className="erp-input w-auto" value={dateFrom} onChange={setFilter(setDateFrom)} /></label>
-        <label className="flex items-center gap-1 text-sm text-gray-500">إلى <input type="date" className="erp-input w-auto" value={dateTo} onChange={setFilter(setDateTo)} /></label>
+        <label className="flex items-center gap-1 text-sm text-gray-500">من <DateInput className="erp-input w-auto" value={dateFrom} onChange={setFilter(setDateFrom)} /></label>
+        <label className="flex items-center gap-1 text-sm text-gray-500">إلى <DateInput className="erp-input w-auto" value={dateTo} onChange={setFilter(setDateTo)} /></label>
         {anyFilter && <button type="button" onClick={clearFilters} className="erp-btn erp-btn-outline">مسح الفلاتر</button>}
       </div>
 
@@ -245,11 +248,11 @@ export default function PurchaseInvoicePage() {
               <tr key={inv.id} className={selectedIds.includes(inv.id) ? 'bg-blue-50' : ''}>
                 <td>{inv.status === 'draft' && <input type="checkbox" checked={selectedIds.includes(inv.id)} onChange={() => toggleSelect(inv.id)} />}</td>
                 <td className="font-mono text-sm">{inv.invoice_no}</td>
-                <td>{inv.date}</td>
+                <td className="whitespace-nowrap">{fmtDate(inv.date)}</td>
                 <td className="font-medium">{inv.Supplier?.name || '-'}</td>
-                <td className="font-bold">{Number(inv.total).toLocaleString()} ج.م</td>
-                <td className="text-green-600">{Number(inv.paid).toLocaleString()}</td>
-                <td className={Number(inv.remaining) > 0 ? 'text-red-600 font-bold' : 'text-green-600'}>{Number(inv.remaining).toLocaleString()}</td>
+                <td className="font-bold whitespace-nowrap">{money(inv.total)} ج.م</td>
+                <td className="text-green-600 whitespace-nowrap">{money(inv.paid)} ج.م</td>
+                <td className={`whitespace-nowrap ${Number(inv.remaining) > 0 ? 'text-red-600 font-bold' : 'text-green-600'}`}>{money(inv.remaining)} ج.م</td>
                 <td>{inv.status === 'draft' ? <span className="badge badge-yellow">مسودة</span> : <span className="badge badge-green">مرحّلة</span>}</td>
                 <td>
                   <div className="flex gap-1">
@@ -278,17 +281,17 @@ export default function PurchaseInvoicePage() {
       {correctingId && <PostedCorrectionModal kind="purchase" invoiceId={correctingId} onClose={() => setCorrectingId(null)} onDone={() => { setCorrectingId(null); loadData(); }} />}
 
       {showModal && (
-        <Modal title={editing ? 'تعديل فاتورة شراء' : 'فاتورة شراء جديدة'} onClose={() => setShowModal(false)} width="max-w-3xl">
+        <Modal title={editing ? 'تعديل فاتورة شراء' : 'فاتورة شراء جديدة'} onClose={() => setShowModal(false)} width="max-w-6xl">
           <form onSubmit={handleSave} className="space-y-4">
             <div className="grid grid-cols-3 gap-3">
               <div><label className="form-label">المورد *</label><SearchableSelect className="erp-input" required value={form.supplier_id} onChange={e => setForm({ ...form, supplier_id: e.target.value })}><option value="">— اختر —</option>{suppliers.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}</SearchableSelect></div>
               <div><label className="form-label">المخزن{needsWarehouse ? ' *' : ''}</label><SearchableSelect className="erp-input" value={form.warehouse_id} onChange={e => setForm({ ...form, warehouse_id: e.target.value })}><option value="">— اختر —</option>{warehouses.map(w => <option key={w.id} value={w.id}>{w.name}</option>)}</SearchableSelect></div>
               {typedNumber && <div><label className="form-label">رقم الفاتورة *</label><input className="erp-input" required value={form.invoice_no || ''} onChange={e => setForm({ ...form, invoice_no: e.target.value })} /></div>}
-              <div><label className="form-label">التاريخ *</label><input type="date" className="erp-input" required value={form.date} onChange={e => setForm({ ...form, date: e.target.value })} /></div>
+              <div><label className="form-label">التاريخ *</label><DateInput className="erp-input" required value={form.date} onChange={e => setForm({ ...form, date: e.target.value })} /></div>
             </div>
             {selectedParty && (
               <div className={`text-sm rounded-lg px-3 py-1.5 flex flex-wrap gap-x-8 gap-y-0.5 ${balanceTone(selectedParty.balance)}`}>
-                <span>رصيد المورد الحالي: <strong>{Number(selectedParty.balance).toLocaleString()} ج.م</strong></span>
+                <span>رصيد المورد الحالي: <strong>{money(selectedParty.balance)} ج.م</strong></span>
                 {invoiceTotal > 0 && <span>الرصيد المتوقع بعد الفاتورة: <strong>{expectedBalance.toLocaleString()} ج.م</strong></span>}
               </div>
             )}
@@ -299,7 +302,7 @@ export default function PurchaseInvoicePage() {
                 <tbody>{form.items.map((item, idx) => {
                   const lineTotal = (Number(item.weight) || 0) * (Number(item.price) || 0) * (1 - (Number(item.discount || 0) / 100));
                   return (<tr key={idx}>
-                    <td>
+                    <td className="min-w-[300px]">
                       <div className="flex gap-1">
                         <SearchableSelect className="erp-input py-1 flex-1 min-w-0" value={item.item_id} onChange={e => updateFormItem(idx, 'item_id', e.target.value)}><option value="">اختر صنف</option>{items.map(m => <option key={m.id} value={m.id}>{m.code} - {m.name}</option>)}</SearchableSelect>
                         <button type="button" title="إضافة صنف جديد" onClick={() => openNewItem(idx)} className="border border-primary text-primary hover:bg-primary/10 rounded py-1 px-1.5 shrink-0 flex items-center gap-0.5 cursor-pointer text-[10px] leading-none whitespace-nowrap"><MdAdd size={12} /> صنف جديد</button>

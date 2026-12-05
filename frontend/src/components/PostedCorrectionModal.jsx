@@ -1,9 +1,11 @@
+import { fmtDate } from '../utils/dates';
 import { useState, useEffect } from 'react';
 import { toast } from 'react-toastify';
 import Modal from './Modal';
 import api from '../api/axios';
 import { round2 } from '../utils/invoiceCalc';
 import { todayStr } from '../utils/today';
+import DateInput from './DateInput';
 
 // Corrects the date and the line prices of a POSTED invoice. The server does the real work (balances, stock
 // movements, receipts...); the figures here are only a preview of what it will save.
@@ -84,10 +86,10 @@ export default function PostedCorrectionModal({ kind, invoiceId, onClose, onDone
 
         <div className="grid grid-cols-3 gap-3 text-sm">
           <div><div className="form-label">{cfg.partyLabel}</div><div className="font-medium">{inv[cfg.party]?.name || '-'}</div></div>
-          <div><div className="form-label">التاريخ الحالي</div><div className="font-medium">{String(inv.date).slice(0, 10)}</div></div>
+          <div><div className="form-label">التاريخ الحالي</div><div className="font-medium">{fmtDate(inv.date)}</div></div>
           <div>
             <label className="form-label">التاريخ الصحيح</label>
-            <input type="date" className="erp-input" value={date} max={todayStr()} onChange={e => setDate(e.target.value)} />
+            <DateInput className="erp-input" value={date} max={todayStr()} onChange={e => setDate(e.target.value)} />
           </div>
         </div>
 

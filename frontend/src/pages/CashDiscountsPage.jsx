@@ -9,6 +9,9 @@ import { useAuth } from '../hooks/useAuth';
 import { todayStr } from '../utils/today';
 import usePaged from '../hooks/usePaged';
 import Pager from '../components/Pager';
+import DateInput from '../components/DateInput';
+import { fmtDate } from '../utils/dates';
+import { money } from '../utils/money';
 
 const today = () => todayStr();
 const emptyForm = { party_id: '', amount: '', date: today(), notes: '' };
@@ -85,9 +88,9 @@ export default function CashDiscountsPage() {
             {paged.rows.map(r => (
               <tr key={r.id}>
                 <td className="font-mono text-sm">{r[kind.no]}</td>
-                <td>{r.date}</td>
+                <td className="whitespace-nowrap">{fmtDate(r.date)}</td>
                 <td className="font-medium">{r[kind.rel]?.name || '-'}</td>
-                <td className="font-bold">{Number(r.amount).toLocaleString()} ج.م</td>
+                <td className="font-bold whitespace-nowrap">{money(r.amount)} ج.م</td>
                 <td className="text-sm text-gray-500">{r.notes}</td>
                 <td>{can(kind.module, 'delete') && <button onClick={() => handleDelete(r.id)} className="erp-btn erp-btn-danger py-1 px-2 text-xs"><MdDelete size={14} /></button>}</td>
               </tr>
@@ -108,14 +111,14 @@ export default function CashDiscountsPage() {
               </SearchableSelect>
               {party && (
                 <div className="mt-1.5 text-sm rounded-lg px-3 py-1.5 space-y-0.5 bg-gray-50 text-gray-700">
-                  <div>الرصيد الحالي: <strong>{Number(party.balance).toLocaleString()} ج.م</strong></div>
+                  <div>الرصيد الحالي: <strong>{money(party.balance)} ج.م</strong></div>
                   {Number(form.amount) > 0 && <div>الرصيد المتوقع بعد الخصم: <strong>{(Number(party.balance) - Number(form.amount)).toLocaleString()} ج.م</strong></div>}
                 </div>
               )}
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div><label className="form-label">مبلغ الخصم *</label><input type="number" className="erp-input" required value={form.amount} onChange={e => setForm({ ...form, amount: e.target.value })} /></div>
-              <div><label className="form-label">التاريخ</label><input type="date" className="erp-input" value={form.date} onChange={e => setForm({ ...form, date: e.target.value })} /></div>
+              <div><label className="form-label">التاريخ</label><DateInput className="erp-input" value={form.date} onChange={e => setForm({ ...form, date: e.target.value })} /></div>
             </div>
             <p className="text-xs text-gray-500">الخصم بينزل {kind.hint}.</p>
             <div><label className="form-label">ملاحظات</label><input className="erp-input" value={form.notes} onChange={e => setForm({ ...form, notes: e.target.value })} /></div>

@@ -99,7 +99,8 @@ export default function SearchableSelect({ value, onChange, children, className 
 
   const handleKeyDown = (e) => {
     if (!open) {
-      if (e.key === 'Enter') { e.preventDefault(); if (currentValue) advance(); else openDropdown(); }
+      // an optional field left empty is skipped like any other field; only a required empty one opens its list
+      if (e.key === 'Enter') { e.preventDefault(); if (currentValue || !required) advance(); else openDropdown(); }
       else if (e.key === 'ArrowDown') { e.preventDefault(); openDropdown(); }
       return;
     }
@@ -135,6 +136,8 @@ export default function SearchableSelect({ value, onChange, children, className 
         onClick={openDropdown}
         onChange={e => { setQuery(e.target.value); setActiveIndex(firstMatchIndex(e.target.value)); if (!open) setOpen(true); }}
         onKeyDown={handleKeyDown}
+        // leaving the field closes its list and drops half-typed text, so the box never shows words that are not its value
+        onBlur={() => { if (open) closeDropdown(); }}
         autoComplete="off"
       />
       {open && pos && createPortal(

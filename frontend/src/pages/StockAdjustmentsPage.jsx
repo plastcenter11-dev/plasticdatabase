@@ -12,6 +12,9 @@ import { useAuth } from '../hooks/useAuth';
 import { todayStr } from '../utils/today';
 import useServerList from '../hooks/useServerList';
 import Pager from '../components/Pager';
+import DateInput from '../components/DateInput';
+import { fmtDate } from '../utils/dates';
+import { money } from '../utils/money';
 
 const emptyForm = { movement_type: 'إضافة', warehouse_id: '', item_id: '', quantity: '', weight: '', unit_price: '', date: todayStr(), description: '' };
 
@@ -132,13 +135,13 @@ export default function StockAdjustmentsPage() {
               {list.loaded && list.total === 0 && <tr><td colSpan={9} className="text-center py-8 text-gray-400">لا توجد حركات</td></tr>}
               {list.rows.map(a => (
                 <tr key={a.id}>
-                  <td>{a.date}</td>
+                  <td className="whitespace-nowrap">{fmtDate(a.date)}</td>
                   <td>{typeBadge(a.movement_type)}</td>
                   <td className="text-sm">{a.Warehouse?.name || '-'}</td>
                   <td className="font-medium">{a.Item?.name || '-'}</td>
                   <td className="font-bold">{Number(a.weight).toLocaleString()} كجم</td>
                   <td className="font-bold">{Number(a.quantity).toLocaleString()}</td>
-                  <td>{Number(a.unit_price).toLocaleString()}</td>
+                  <td className="whitespace-nowrap">{money(a.unit_price)}</td>
                   <td className="text-sm text-gray-500">{a.description}</td>
                   <td className="flex gap-1">
                     {can('stock', 'edit') && <button onClick={() => openEdit(a)} className="erp-btn erp-btn-outline py-1 px-2 text-xs"><MdEdit size={14} /></button>}
@@ -164,7 +167,7 @@ export default function StockAdjustmentsPage() {
                   <option value="تعديل جرد">تعديل جرد</option>
                 </select>
               </div>
-              <div><label className="form-label">التاريخ</label><input type="date" className="erp-input" value={form.date} onChange={e => setForm({ ...form, date: e.target.value })} /></div>
+              <div><label className="form-label">التاريخ</label><DateInput className="erp-input" value={form.date} onChange={e => setForm({ ...form, date: e.target.value })} /></div>
             </div>
             <div className="grid grid-cols-2 gap-3">
               {needsWarehouse && (

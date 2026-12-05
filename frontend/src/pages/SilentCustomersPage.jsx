@@ -54,7 +54,7 @@ export default function SilentCustomersPage() {
                 <td className="text-gray-400">{i + 1}</td>
                 <td className="font-medium">{r.name}</td>
                 <td className="font-mono text-sm">{r.phone}</td>
-                <td className="text-danger font-bold">{money(r.balance)} ج.م</td>
+                <td className="text-danger font-bold whitespace-nowrap">{money(r.balance)} ج.م</td>
                 <td>{r.last_purchase || <span className="text-gray-400">لم يشترِ</span>}</td>
                 <td>{r.days_silent === null ? <span className="text-gray-400">—</span> : <span className={r.days_silent >= 120 ? 'text-danger font-bold' : 'text-amber-600 font-bold'}>{r.days_silent} يوم</span>}</td>
                 <td>{r.last_receipt || <span className="text-gray-400">—</span>}</td>
@@ -64,7 +64,7 @@ export default function SilentCustomersPage() {
           {rows.length > 0 && (
             <tfoot><tr className="bg-gray-100 font-bold">
               <td colSpan={3}>الإجمالي</td>
-              <td className="text-danger">{money(report.total)} ج.م</td>
+              <td className="text-danger whitespace-nowrap">{money(report.total)} ج.م</td>
               <td colSpan={3}></td>
             </tr></tfoot>
           )}

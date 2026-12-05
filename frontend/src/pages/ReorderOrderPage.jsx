@@ -1,3 +1,4 @@
+import { fmtDate } from '../utils/dates';
 import { useState, useEffect } from 'react';
 import { toast } from 'react-toastify';
 import { MdWarning, MdPrint, MdShoppingCart, MdCheck } from 'react-icons/md';
@@ -89,7 +90,7 @@ export default function ReorderOrderPage() {
     printPage(html`<html dir="rtl"><head><title>أمر حد الطلب</title>
       <style>body{font-family:Cairo,sans-serif;padding:40px;direction:rtl}table{width:100%;border-collapse:collapse}th,td{border:1px solid #333;padding:6px;text-align:right;font-size:13px}th{background:#f0f0f0}</style></head>
       <body><h2 style="text-align:center">أمر حد الطلب</h2>
-      <p style="text-align:center">تاريخ: ${new Date().toLocaleDateString('ar-EG')}</p>
+      <p style="text-align:center">تاريخ: ${fmtDate(new Date().toLocaleDateString('en-CA'))}</p>
       <table><thead><tr><th>الكود</th><th>الصنف</th><th>الوحدة</th><th>الرصيد الحالي</th><th>حد الطلب</th><th>الاحتياج</th></tr></thead>
       <tbody>${rows}</tbody></table>
       </body></html>`);

@@ -6,6 +6,8 @@ import SearchableSelect from '../components/SearchableSelect';
 import { MdAdd, MdEdit, MdDelete, MdLock, MdCheckCircle } from 'react-icons/md';
 import api from '../api/axios';
 import { useAuth } from '../hooks/useAuth';
+import DateInput from '../components/DateInput';
+import { fmtDate } from '../utils/dates';
 
 const emptyForm = { name: '', start_date: '', end_date: '' };
 
@@ -90,7 +92,7 @@ export default function FinancialYearsPage() {
           <MdCheckCircle size={28} className="text-green-600" />
           <div>
             <p className="font-bold text-green-800">السنة المالية النشطة: {activeYear.name}</p>
-            <p className="text-sm text-green-600">من {activeYear.start_date} إلى {activeYear.end_date}</p>
+            <p className="text-sm text-green-600">من {fmtDate(activeYear.start_date)} إلى {fmtDate(activeYear.end_date)}</p>
           </div>
         </div>
       )}
@@ -110,8 +112,8 @@ export default function FinancialYearsPage() {
               <tr key={y.id} className={y.is_active ? 'bg-green-50' : ''}>
                 <td className="text-gray-400">{i + 1}</td>
                 <td className="font-bold text-lg">{y.name}</td>
-                <td>{y.start_date}</td>
-                <td>{y.end_date}</td>
+                <td className="whitespace-nowrap">{fmtDate(y.start_date)}</td>
+                <td className="whitespace-nowrap">{fmtDate(y.end_date)}</td>
                 <td>{y.is_active ? <span className="badge badge-green font-bold">نشطة</span> : y.is_closed ? <span className="badge badge-gray">مقفولة</span> : <span className="badge badge-yellow">غير نشطة</span>}</td>
                 <td>
                   <div className="flex gap-1">
@@ -132,8 +134,8 @@ export default function FinancialYearsPage() {
           <form onSubmit={handleSave} className="space-y-3">
             <div><label className="form-label">المسمى *</label><input className="erp-input" required value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} placeholder="مثال: 2026" /></div>
             <div className="grid grid-cols-2 gap-3">
-              <div><label className="form-label">تاريخ البداية *</label><input type="date" className="erp-input" required value={form.start_date} onChange={e => setForm({ ...form, start_date: e.target.value })} /></div>
-              <div><label className="form-label">تاريخ النهاية *</label><input type="date" className="erp-input" required value={form.end_date} onChange={e => setForm({ ...form, end_date: e.target.value })} /></div>
+              <div><label className="form-label">تاريخ البداية *</label><DateInput className="erp-input" required value={form.start_date} onChange={e => setForm({ ...form, start_date: e.target.value })} /></div>
+              <div><label className="form-label">تاريخ النهاية *</label><DateInput className="erp-input" required value={form.end_date} onChange={e => setForm({ ...form, end_date: e.target.value })} /></div>
             </div>
             <div className="flex justify-end gap-2 pt-3 border-t">
               <button type="button" onClick={() => setShowModal(false)} className="erp-btn erp-btn-secondary">إلغاء</button>
@@ -158,7 +160,7 @@ export default function FinancialYearsPage() {
               <label className="form-label">السنة المالية الجديدة *</label>
               <SearchableSelect className="erp-input" value={closeForm.next_year_id} onChange={e => setCloseForm({ next_year_id: e.target.value })}>
                 <option value="">— اختر السنة الجديدة —</option>
-                {nextYears.map(y => <option key={y.id} value={y.id}>{y.name} ({y.start_date} → {y.end_date})</option>)}
+                {nextYears.map(y => <option key={y.id} value={y.id}>{y.name} ({fmtDate(y.start_date)} → {fmtDate(y.end_date)})</option>)}
               </SearchableSelect>
             </div>
             <div className="flex justify-end gap-2 pt-3 border-t">

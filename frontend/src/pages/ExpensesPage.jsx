@@ -9,6 +9,9 @@ import { useAuth } from '../hooks/useAuth';
 import { todayStr } from '../utils/today';
 import usePaged from '../hooks/usePaged';
 import Pager from '../components/Pager';
+import DateInput from '../components/DateInput';
+import { fmtDate } from '../utils/dates';
+import { money } from '../utils/money';
 
 const expenseCategories = ['إيجار', 'كهرباء ومياه', 'رواتب', 'صيانة', 'مواصلات', 'مستلزمات مكتبية', 'أخرى'];
 const emptyForm = { date: todayStr(), description: '', amount: '', category: 'أخرى' };
@@ -87,10 +90,10 @@ export default function ExpensesPage() {
             {paged.rows.map((e, i) => (
               <tr key={e.id}>
                 <td className="text-gray-400">{paged.start + i + 1}</td>
-                <td>{e.date}</td>
+                <td className="whitespace-nowrap">{fmtDate(e.date)}</td>
                 <td className="font-medium">{e.description}</td>
                 <td><span className="badge badge-yellow">{e.category}</span></td>
-                <td className="font-bold text-danger">{Number(e.amount).toLocaleString()} ج.م</td>
+                <td className="font-bold text-danger whitespace-nowrap">{money(e.amount)} ج.م</td>
                 <td>{can('expenses', 'delete') && <button onClick={() => handleDelete(e.id)} className="erp-btn erp-btn-danger py-1 px-2 text-xs"><MdDelete size={14} /></button>}</td>
               </tr>
             ))}
@@ -105,7 +108,7 @@ export default function ExpensesPage() {
             <div><label className="form-label">الوصف *</label><input className="erp-input" required value={form.description} onChange={e => setForm({ ...form, description: e.target.value })} /></div>
             <div className="grid grid-cols-2 gap-3">
               <div><label className="form-label">المبلغ *</label><input type="number" className="erp-input" required value={form.amount} onChange={e => setForm({ ...form, amount: e.target.value })} /></div>
-              <div><label className="form-label">التاريخ</label><input type="date" className="erp-input" value={form.date} onChange={e => setForm({ ...form, date: e.target.value })} /></div>
+              <div><label className="form-label">التاريخ</label><DateInput className="erp-input" value={form.date} onChange={e => setForm({ ...form, date: e.target.value })} /></div>
             </div>
             <div>
               <label className="form-label">التصنيف</label>

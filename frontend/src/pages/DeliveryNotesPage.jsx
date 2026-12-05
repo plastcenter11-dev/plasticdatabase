@@ -16,6 +16,8 @@ import { todayStr } from '../utils/today';
 import useServerList from '../hooks/useServerList';
 import Pager from '../components/Pager';
 import { html, printPage } from '../utils/printPage';
+import DateInput from '../components/DateInput';
+import { fmtDate } from '../utils/dates';
 
 const emptyItem = { item_id: '', item_name: '', item_code: '', net_weight: '', batch_no: '', roll_count: '', core_weight: '', wood_weight: '', stretch_weight: '', gross_weight: '', product_description: '' };
 
@@ -398,8 +400,8 @@ export default function DeliveryNotesPage() {
             <MdSearch className="absolute right-3 top-2.5 text-gray-400" size={20} />
             <input className="erp-input pr-10" placeholder="بحث بالرقم أو اسم العميل..." value={search} onChange={e => setSearch(e.target.value)} />
           </div>
-          <label className="flex items-center gap-1 text-sm text-gray-500">من <input type="date" className="erp-input w-auto" value={dateFrom} onChange={e => setDateFrom(e.target.value)} /></label>
-          <label className="flex items-center gap-1 text-sm text-gray-500">إلى <input type="date" className="erp-input w-auto" value={dateTo} onChange={e => setDateTo(e.target.value)} /></label>
+          <label className="flex items-center gap-1 text-sm text-gray-500">من <DateInput className="erp-input w-auto" value={dateFrom} onChange={e => setDateFrom(e.target.value)} /></label>
+          <label className="flex items-center gap-1 text-sm text-gray-500">إلى <DateInput className="erp-input w-auto" value={dateTo} onChange={e => setDateTo(e.target.value)} /></label>
           {anyFilter && <button type="button" onClick={clearFilters} className="erp-btn erp-btn-outline">مسح الفلاتر</button>}
         </div>
 
@@ -419,7 +421,7 @@ export default function DeliveryNotesPage() {
               {list.rows.map(n => (
                 <tr key={n.id}>
                   <td className="font-bold">({n.note_no})</td>
-                  <td>{n.date}</td>
+                  <td className="whitespace-nowrap">{fmtDate(n.date)}</td>
                   <td className="font-medium">{n.Customer?.name || getCustomerName(n.customer_id)}</td>
                   <td>
                     {(n.items || []).map((item, i) => (
@@ -464,7 +466,7 @@ export default function DeliveryNotesPage() {
               </div>
               <div>
                 <label className="form-label">التاريخ *</label>
-                <input type="date" className="erp-input" required value={form.date} onChange={e => setForm({ ...form, date: e.target.value })} />
+                <DateInput className="erp-input" required value={form.date} onChange={e => setForm({ ...form, date: e.target.value })} />
               </div>
               <div>
                 <label className="form-label">اسم السائق</label>
@@ -482,7 +484,7 @@ export default function DeliveryNotesPage() {
                 <div className="min-w-[320px]">
                   <SearchableSelect className="erp-input" value="" onChange={e => copyFromNote(e.target.value)}>
                     <option value="">— اختر إذناً —</option>
-                    {previousNotes.map(n => <option key={n.id} value={n.id}>({n.note_no}) {n.date} — {noteKg(n).toLocaleString()} كجم — {(n.items || []).map(i => i.Item?.name).filter(Boolean).join('، ')}</option>)}
+                    {previousNotes.map(n => <option key={n.id} value={n.id}>({n.note_no}) {fmtDate(n.date)} — {noteKg(n).toLocaleString()} كجم — {(n.items || []).map(i => i.Item?.name).filter(Boolean).join('، ')}</option>)}
                   </SearchableSelect>
                 </div>
               </div>
@@ -601,7 +603,7 @@ export default function DeliveryNotesPage() {
                 {useCash && (
                   <div className="grid grid-cols-2 gap-3 mt-2">
                     <div><label className="form-label">القيمة *</label><input type="number" step="0.01" className="erp-input" value={cashAmount} onChange={e => setCashAmount(e.target.value)} /></div>
-                    <div><label className="form-label">التاريخ</label><input type="date" className="erp-input" value={cashDate} onChange={e => setCashDate(e.target.value)} /></div>
+                    <div><label className="form-label">التاريخ</label><DateInput className="erp-input" value={cashDate} onChange={e => setCashDate(e.target.value)} /></div>
                   </div>
                 )}
               </div>
@@ -614,7 +616,7 @@ export default function DeliveryNotesPage() {
                   <div className="grid grid-cols-2 gap-3 mt-2">
                     <div><label className="form-label">رقم الشيك *</label><input className="erp-input" value={checkNo} onChange={e => setCheckNo(e.target.value)} /></div>
                     <div><label className="form-label">القيمة *</label><input type="number" step="0.01" className="erp-input" value={checkAmount} onChange={e => setCheckAmount(e.target.value)} /></div>
-                    <div><label className="form-label">تاريخ الاستحقاق *</label><input type="date" className="erp-input" value={checkDueDate} onChange={e => setCheckDueDate(e.target.value)} /></div>
+                    <div><label className="form-label">تاريخ الاستحقاق *</label><DateInput className="erp-input" value={checkDueDate} onChange={e => setCheckDueDate(e.target.value)} /></div>
                     <div><label className="form-label">البنك</label><input className="erp-input" value={checkBank} onChange={e => setCheckBank(e.target.value)} /></div>
                   </div>
                 )}

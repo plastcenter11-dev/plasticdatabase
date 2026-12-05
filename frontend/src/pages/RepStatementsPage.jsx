@@ -5,6 +5,9 @@ import SearchableSelect from '../components/SearchableSelect';
 import { repCommission, soldKg } from '../utils/repCommission';
 import { todayStr } from '../utils/today';
 import { html, printPage } from '../utils/printPage';
+import DateInput from '../components/DateInput';
+import { fmtDate } from '../utils/dates';
+import { money } from '../utils/money';
 
 const fmt = (n) => Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const today = () => todayStr();
@@ -81,7 +84,7 @@ export default function RepStatementsPage() {
         <div class="info"><span>المندوب: <strong>${rep}</strong></span><span>من ${dateFrom} إلى ${dateTo}</span></div>
         <table><thead><tr><th>التاريخ</th><th>البيان</th><th>مدين (عليه)</th><th>دائن (له)</th><th>رصيد مدين</th><th>رصيد دائن</th></tr></thead><tbody>
         ${s.rows.map(r => html`
-          <tr${r.isOpening ? html` class="sub"` : ''}><td>${r.date || ''}</td><td>${r.isOpening ? r.type : describe(r)}</td><td>${r.debit ? fmt(r.debit) : ''}</td><td>${r.credit ? fmt(r.credit) : ''}</td><td>${fmt(balSplit(r.balance).debit)}</td><td>${fmt(balSplit(r.balance).credit)}</td></tr>
+          <tr${r.isOpening ? html` class="sub"` : ''}><td>${fmtDate(r.date)}</td><td>${r.isOpening ? r.type : describe(r)}</td><td>${r.debit ? fmt(r.debit) : ''}</td><td>${r.credit ? fmt(r.credit) : ''}</td><td>${fmt(balSplit(r.balance).debit)}</td><td>${fmt(balSplit(r.balance).credit)}</td></tr>
           ${r.items?.length ? html`<tr class="items"><td></td><td colspan="5"><table><thead><tr><th>الصنف</th><th>الوزن (كجم)</th><th>العدد</th><th>السعر</th><th>الإجمالي</th></tr></thead><tbody>${r.items.map(it => html`<tr><td>${it.Item?.name || ''}</td><td>${Number(it.weight || 0) > 0 ? Number(it.weight).toLocaleString() : '—'}</td><td>${Number(it.quantity).toLocaleString()}</td><td>${fmt(it.price)}</td><td>${fmt(it.total)}</td></tr>`)}</tbody></table>${(r.discount > 0 || r.tax_amount > 0) ? html`<div class="note">${r.discount > 0 ? `خصم: ${fmt(r.discount)}  ` : ''}${r.tax_amount > 0 ? `ضريبة (${r.tax_rate}%): ${fmt(r.tax_amount)}` : ''}</div>` : ''}</td></tr>` : ''}`)}
         <tr class="sub"><td colspan="2">الإجمالي / الرصيد النهائي</td><td>${fmt(s.debit)}</td><td>${fmt(s.credit)}</td><td>${fmt(balSplit(s.closing).debit)}</td><td>${fmt(balSplit(s.closing).credit)}</td></tr>
         </tbody></table>
@@ -115,8 +118,8 @@ export default function RepStatementsPage() {
             {reps.map(r => <option key={r} value={r}>{r}</option>)}
           </SearchableSelect>
         </div>
-        <div><label className="form-label">من</label><input type="date" className="erp-input" value={dateFrom} onChange={e => setDateFrom(e.target.value)} /></div>
-        <div><label className="form-label">إلى</label><input type="date" className="erp-input" value={dateTo} onChange={e => setDateTo(e.target.value)} /></div>
+        <div><label className="form-label">من</label><DateInput className="erp-input" value={dateFrom} onChange={e => setDateFrom(e.target.value)} /></div>
+        <div><label className="form-label">إلى</label><DateInput className="erp-input" value={dateTo} onChange={e => setDateTo(e.target.value)} /></div>
         {rep && (
           <div className="w-32">
             <label className="form-label">نسبة العمولة %</label>
@@ -170,7 +173,7 @@ export default function RepStatementsPage() {
                 <tbody>
                   {s.rows.map((r, i) => (
                     <tr key={i} className={r.isOpening ? 'bg-gray-50' : ''}>
-                      <td>{r.date}</td>
+                      <td className="whitespace-nowrap">{fmtDate(r.date)}</td>
                       <td>
                         <div className="flex flex-col gap-1">
                           <div className="flex items-center gap-2 flex-wrap">
@@ -185,7 +188,7 @@ export default function RepStatementsPage() {
                               {r.items.map((it, j) => {
                                 const wt = Number(it.weight || 0);
                                 const unit = wt > 0 ? `${wt.toLocaleString()} كجم` : `${Number(it.quantity).toLocaleString()} عدد`;
-                                return <div key={j}>{it.Item?.name || it.item_id} — {unit} × {Number(it.price).toLocaleString()} = <span className="text-gray-700 font-medium">{fmt(it.total)} ج.م</span></div>;
+                                return <div key={j}>{it.Item?.name || it.item_id} — {unit} × {money(it.price)} = <span className="text-gray-700 font-medium">{fmt(it.total)} ج.م</span></div>;
                               })}
                               {(r.discount > 0 || r.tax_amount > 0) && (
                                 <div className="flex gap-3 pt-0.5 border-t border-gray-200 flex-wrap">

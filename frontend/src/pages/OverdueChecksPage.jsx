@@ -3,6 +3,8 @@ import { toast } from 'react-toastify';
 import { MdPrint, MdCheckCircle } from 'react-icons/md';
 import api from '../api/axios';
 import { html, printPage } from '../utils/printPage';
+import { fmtDate } from '../utils/dates';
+import { money } from '../utils/money';
 
 export default function OverdueChecksPage() {
   const [checks, setChecks] = useState([]);
@@ -27,8 +29,8 @@ export default function OverdueChecksPage() {
 
   const handlePrint = () => {
     const rows = checks.map(c => html`<tr>
-      <td>${c.check_no}</td><td>${c.due_date}</td><td>${c.party_type === 'customer' ? 'عميل' : 'مورد'}</td>
-      <td>${Number(c.amount).toLocaleString()}</td><td>${daysPast(c.due_date)} يوم</td>
+      <td>${c.check_no}</td><td>${fmtDate(c.due_date)}</td><td>${c.party_type === 'customer' ? 'عميل' : 'مورد'}</td>
+      <td>${money(c.amount)}</td><td>${daysPast(c.due_date)} يوم</td>
     </tr>`);
     printPage(html`<html dir="rtl"><head><title>شيكات متأخرة</title>
       <style>body{font-family:Cairo,sans-serif;padding:40px;direction:rtl}table{width:100%;border-collapse:collapse}th,td{border:1px solid #333;padding:6px;text-align:right;font-size:13px}th{background:#f0f0f0}</style></head>
@@ -61,10 +63,10 @@ export default function OverdueChecksPage() {
             {checks.map(c => (
               <tr key={c.id} className="bg-red-50/50">
                 <td className="font-mono text-sm">{c.check_no}</td>
-                <td className="text-red-600 font-medium">{c.due_date}</td>
+                <td className="whitespace-nowrap text-red-600 font-medium">{fmtDate(c.due_date)}</td>
                 <td>{c.party_id}</td>
                 <td>{c.party_type === 'customer' ? 'عميل' : 'مورد'}</td>
-                <td className="font-bold">{Number(c.amount).toLocaleString()} ج.م</td>
+                <td className="font-bold whitespace-nowrap">{money(c.amount)} ج.م</td>
                 <td><span className="badge badge-red">{daysPast(c.due_date)} يوم</span></td>
                 <td>
                   <button onClick={() => markCollected(c.id)} className="erp-btn erp-btn-success py-1 px-2 text-xs flex items-center gap-1">

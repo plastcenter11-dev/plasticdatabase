@@ -6,6 +6,9 @@ import SearchableSelect from '../components/SearchableSelect';
 import { HEADER_SELECT } from '../utils/tableUi';
 import usePaged from '../hooks/usePaged';
 import Pager from '../components/Pager';
+import DateInput from '../components/DateInput';
+import { fmtDate } from '../utils/dates';
+import { money } from '../utils/money';
 
 const INCOMING_TYPES = new Set(['إضافة', 'تحويل داخل', 'فاتورة شراء', 'مرتجع بيع']);
 const OUTGOING_TYPES = new Set(['صرف', 'تحويل خارج', 'فاتورة بيع', 'مرتجع شراء']);
@@ -120,11 +123,11 @@ export default function ItemMovementPage() {
         </div>
         <div>
           <label className="form-label">من تاريخ</label>
-          <input type="date" className="erp-input" value={dateFrom} onChange={e => setDateFrom(e.target.value)} />
+          <DateInput className="erp-input" value={dateFrom} onChange={e => setDateFrom(e.target.value)} />
         </div>
         <div>
           <label className="form-label">إلى تاريخ</label>
-          <input type="date" className="erp-input" value={dateTo} onChange={e => setDateTo(e.target.value)} />
+          <DateInput className="erp-input" value={dateTo} onChange={e => setDateTo(e.target.value)} />
         </div>
         {isFiltered && <button onClick={clearFilters} className="erp-btn erp-btn-outline">مسح الفلاتر</button>}
         {itemId && <button onClick={() => window.print()} className="erp-btn erp-btn-outline flex items-center gap-1"><MdPrint size={18} /> طباعة</button>}
@@ -172,10 +175,10 @@ export default function ItemMovementPage() {
               )}
               {paged.rows.map(({ m, incoming, weight, qty, runWeight, runQty }, i) => (
                 <tr key={paged.start + i}>
-                  <td>{m.date}</td>
+                  <td className="whitespace-nowrap">{fmtDate(m.date)}</td>
                   <td><span className="badge badge-blue">{m.movement_type}</span></td>
                   <td className="text-sm">{m.Warehouse?.name || '-'}</td>
-                  <td className="text-sm">{Number(m.unit_price || 0) ? Number(m.unit_price).toLocaleString() : '—'}</td>
+                  <td className="text-sm">{Number(m.unit_price || 0) ? money(m.unit_price) : '—'}</td>
                   <td className="font-bold text-green-700">{incoming ? `${weight.toLocaleString()} كجم` : '—'}</td>
                   <td className="font-bold text-green-700">{incoming ? qty.toLocaleString() : '—'}</td>
                   <td className="font-bold text-red-700">{!incoming ? `${weight.toLocaleString()} كجم` : '—'}</td>

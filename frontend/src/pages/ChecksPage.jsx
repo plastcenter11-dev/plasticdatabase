@@ -5,12 +5,17 @@ import { useNavigate } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import Modal from '../components/Modal';
 import SearchableSelect from '../components/SearchableSelect';
-import { MdAdd, MdDelete, MdSearch, MdCheckCircle, MdCancel, MdShoppingCart } from 'react-icons/md';
+import { MdAdd, MdDelete, MdSearch, MdCheckCircle, MdCancel, MdShoppingCart, MdPrint } from 'react-icons/md';
+import useCompanyInfo from '../hooks/useCompanyInfo';
+import { printVoucher } from '../utils/voucher';
 import api from '../api/axios';
 import { useAuth } from '../hooks/useAuth';
 import { todayStr } from '../utils/today';
 import usePaged from '../hooks/usePaged';
 import Pager from '../components/Pager';
+import DateInput from '../components/DateInput';
+import { fmtDate } from '../utils/dates';
+import { money } from '../utils/money';
 
 const makeEmptyForm = (partyType) => ({ check_no: '', party_type: partyType, party_id: '', amount: '', due_date: '', bank_name: '', date: todayStr() });
 
@@ -61,6 +66,12 @@ export default function ChecksPage({ partyType = 'customer' }) {
 
   // an empty screen for a new record (the "new" button, and again after each new record is saved)
   const openFresh = () => { setForm(makeEmptyForm(partyType)); setShowModal(true); };
+  const company = useCompanyInfo();
+  const handlePrint = (ch) => printVoucher({
+    company, title: isSupplier ? 'إذن تسليم شيك' : 'إيصال استلام شيك', number: ch.check_no, date: ch.date,
+    partyLabel: isSupplier ? 'سلّمنا إلى السيد / السادة' : 'استلمنا من السيد / السادة', partyName: getPartyName(ch), amount: ch.amount,
+    rows: [['رقم الشيك', ch.check_no], ['البنك', ch.bank_name], ['تاريخ الاستحقاق', fmtDate(ch.due_date)]], notes: ch.notes,
+  });
 
   const handleSave = async (e) => {
     e.preventDefault();
@@ -131,14 +142,15 @@ export default function ChecksPage({ partyType = 'customer' }) {
             {paged.rows.map(ch => (
               <tr key={ch.id} className={isOverdue(ch) ? 'bg-red-50' : ''}>
                 <td className="font-mono text-sm">{ch.check_no}</td>
-                <td>{ch.date}</td>
+                <td className="whitespace-nowrap">{fmtDate(ch.date)}</td>
                 <td className="font-medium">{getPartyName(ch)}</td>
-                <td className="font-bold">{Number(ch.amount).toLocaleString()} ج.م</td>
-                <td className={isOverdue(ch) ? 'text-red-600 font-bold' : ''}>{ch.due_date}</td>
+                <td className="font-bold whitespace-nowrap">{money(ch.amount)} ج.م</td>
+                <td className={`whitespace-nowrap ${isOverdue(ch) ? 'text-red-600 font-bold' : ''}`}>{fmtDate(ch.due_date)}</td>
                 <td className="text-sm text-gray-600">{ch.bank_name}</td>
                 <td>{statusBadge(ch)}</td>
                 <td>
                   <div className="flex gap-1">
+                    <button onClick={() => handlePrint(ch)} title={isSupplier ? 'طباعة إذن تسليم الشيك' : 'طباعة إيصال استلام الشيك'} className="erp-btn erp-btn-outline py-1 px-2 text-xs"><MdPrint size={14} /></button>
                     {ch.status === 'pending' && can('checks', 'edit') && (
                       <>
                         <button onClick={() => handleCollect(ch.id)} className="erp-btn erp-btn-success py-1 px-2 text-xs" title={isSupplier ? 'تم الصرف' : 'تحصيل'}><MdCheckCircle size={14} /></button>
@@ -160,7 +172,7 @@ export default function ChecksPage({ partyType = 'customer' }) {
           <form onSubmit={handleSave} className="space-y-3">
             <div className="grid grid-cols-2 gap-3">
               <div><label className="form-label">رقم الشيك *</label><input className="erp-input" required value={form.check_no} onChange={e => setForm({ ...form, check_no: e.target.value })} /></div>
-              <div><label className="form-label">التاريخ</label><input type="date" className="erp-input" value={form.date} onChange={e => setForm({ ...form, date: e.target.value })} /></div>
+              <div><label className="form-label">التاريخ</label><DateInput className="erp-input" value={form.date} onChange={e => setForm({ ...form, date: e.target.value })} /></div>
             </div>
             <div>
               <label className="form-label">{isSupplier ? 'المورد *' : 'العميل *'}</label>
@@ -170,7 +182,7 @@ export default function ChecksPage({ partyType = 'customer' }) {
               </SearchableSelect>
               {selectedParty && (
                 <div className={`mt-1.5 text-sm rounded-lg px-3 py-1.5 space-y-0.5 ${Number(selectedParty.balance) > 0 ? 'bg-red-50 text-red-700' : Number(selectedParty.balance) < 0 ? 'bg-green-50 text-green-700' : 'bg-gray-50 text-gray-600'}`}>
-                  <div>{isSupplier ? 'رصيد المورد الحالي' : 'رصيد العميل الحالي'}: <strong>{Number(selectedParty.balance).toLocaleString()} ج.م</strong></div>
+                  <div>{isSupplier ? 'رصيد المورد الحالي' : 'رصيد العميل الحالي'}: <strong>{money(selectedParty.balance)} ج.م</strong></div>
                   {Number(form.amount) > 0 && (
                     <div>الرصيد المتوقع بعد الشيك: <strong>{(Number(selectedParty.balance) - Number(form.amount)).toLocaleString()} ج.م</strong></div>
                   )}
@@ -179,7 +191,7 @@ export default function ChecksPage({ partyType = 'customer' }) {
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div><label className="form-label">المبلغ *</label><input type="number" className="erp-input" required value={form.amount} onChange={e => setForm({ ...form, amount: e.target.value })} /></div>
-              <div><label className="form-label">تاريخ الاستحقاق *</label><input type="date" className="erp-input" required value={form.due_date} onChange={e => setForm({ ...form, due_date: e.target.value })} /></div>
+              <div><label className="form-label">تاريخ الاستحقاق *</label><DateInput className="erp-input" required value={form.due_date} onChange={e => setForm({ ...form, due_date: e.target.value })} /></div>
             </div>
             <div><label className="form-label">البنك</label><input className="erp-input" value={form.bank_name} onChange={e => setForm({ ...form, bank_name: e.target.value })} /></div>
             <div className="flex justify-end gap-2 pt-3 border-t">
@@ -193,10 +205,10 @@ export default function ChecksPage({ partyType = 'customer' }) {
       {bouncing && (
         <Modal title="تسجيل ارتداد الشيك" onClose={() => setBouncing(null)} width="max-w-sm">
           <div className="space-y-3">
-            <p className="text-sm text-gray-600">الشيك رقم <strong>{bouncing.check_no}</strong> — {Number(bouncing.amount).toLocaleString()} ج.م</p>
+            <p className="text-sm text-gray-600">الشيك رقم <strong>{bouncing.check_no}</strong> — {money(bouncing.amount)} ج.م</p>
             <div>
               <label className="form-label">تاريخ الارتداد *</label>
-              <input type="date" className="erp-input" required value={bounceDate} onChange={e => setBounceDate(e.target.value)} />
+              <DateInput className="erp-input" required value={bounceDate} onChange={e => setBounceDate(e.target.value)} />
             </div>
             <div className="flex justify-end gap-2 pt-3 border-t">
               <button type="button" onClick={() => setBouncing(null)} className="erp-btn erp-btn-secondary">إلغاء</button>

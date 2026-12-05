@@ -12,6 +12,7 @@ import api from '../api/axios';
 import { useAuth } from '../hooks/useAuth';
 import usePaged from '../hooks/usePaged';
 import Pager from '../components/Pager';
+import { money } from '../utils/money';
 
 const emptyForm = { code: '', name: '', category_id: '', type_id: '', unit: 'كيلو', purchase_price: '', reorder_level: '', width: '', is_stockable: true };
 
@@ -155,7 +156,7 @@ export default function ItemsPage() {
                 </td>
                 <td><span className="badge badge-blue">{getCatName(item.category_id)}</span></td>
                 <td>{item.unit}</td>
-                <td>{Number(item.purchase_price).toLocaleString()} ج.م</td>
+                <td className="whitespace-nowrap">{money(item.purchase_price)} ج.م</td>
                 <td>{Number(item.reorder_level).toLocaleString()}</td>
                 <td>{item.ItemType?.name ? <span className="badge badge-blue">{item.ItemType.name}</span> : <span className="text-gray-400 text-xs">—</span>}</td>
                 <td>

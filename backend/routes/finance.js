@@ -31,6 +31,66 @@ async function unpayInvoice(Invoice, prefix, row, partyKey, t) {
   await inv.update({ paid, remaining: Number(inv.total || 0) - paid }, { transaction: t });
 }
 
+// the opposite of unpayInvoice: an edited invoice payment puts its new amount back on the invoice
+async function payInvoice(Invoice, prefix, row, partyKey, t) {
+  const m = String(row.notes || '').match(new RegExp('^' + prefix + ' (.+)$'));
+  if (!m || !row[partyKey]) return;
+  const inv = await Invoice.findOne({ where: { invoice_no: m[1], [partyKey]: row[partyKey] }, transaction: t, lock: t.LOCK.UPDATE });
+  if (!inv) return;
+  const paid = Number(inv.paid || 0) + Number(row.amount);
+  await inv.update({ paid, remaining: Number(inv.total || 0) - paid }, { transaction: t });
+}
+
+// Editing a receipt / payment = taking the old one back out of the books and putting the new one in, in one
+// transaction: the balance(s), and the invoice it paid when it is an invoice payment. Its number stays.
+// A cash discount stays a cash discount and a receipt stays a receipt (they are listed on different screens).
+async function editMoney(req, res, { Model, kind }) {
+  if (rejectBadAmount(req, res)) return;
+  const t = await writeTransaction();
+  try {
+    const row = await Model.findByPk(req.params.id, { transaction: t, lock: t.LOCK.UPDATE });
+    if (!row) { await t.rollback(); return res.status(404).json({ error: 'غير موجود' }); }
+    const next = { ...row.get({ plain: true }), ...clean(Model, req.body, ['receipt_no', 'payment_no']) };
+    if (kind === 'payment' && ('supplier_id' in req.body || 'customer_id' in req.body)) {
+      next.supplier_id = req.body.supplier_id || null;
+      next.customer_id = req.body.customer_id || null;
+      if (!!next.supplier_id === !!next.customer_id) { await t.rollback(); return res.status(400).json({ error: 'اختر مورد أو عميل (واحد فقط)' }); }
+    }
+    if (kind === 'receipt' && !next.customer_id) { await t.rollback(); return res.status(400).json({ error: 'العميل مطلوب' }); }
+    if ((row.payment_method === DISCOUNT) !== (next.payment_method === DISCOUNT)) {
+      await t.rollback(); return res.status(400).json({ error: 'لا يمكن تحويل خصم نقدي إلى تحصيل/صرف أو العكس — احذفه وسجّله من شاشته' });
+    }
+    const closedErr = await closedYearError(row.date, t) || await closedYearError(next.date, t);
+    if (closedErr) { await t.rollback(); return res.status(400).json({ error: closedErr }); }
+
+    if (kind === 'receipt') {
+      await lockParty(Customer, row.customer_id, t);
+      if (Number(next.customer_id) !== Number(row.customer_id)) await lockParty(Customer, next.customer_id, t);
+      await bump(Customer, row.customer_id, Number(row.amount), t);
+      await unpayInvoice(SalesInvoice, 'دفعة فاتورة بيع', row, 'customer_id', t);
+      await row.update({ customer_id: next.customer_id, amount: next.amount, date: next.date, payment_method: next.payment_method, notes: next.notes }, { transaction: t });
+      await bump(Customer, row.customer_id, -Number(row.amount), t);
+      await payInvoice(SalesInvoice, 'دفعة فاتورة بيع', row, 'customer_id', t);
+    } else {
+      const undo = async (p) => {
+        if (p.customer_id) await bump(Customer, p.customer_id, -Number(p.amount), t);
+        else { await bump(Supplier, p.supplier_id, Number(p.amount), t); await unpayInvoice(PurchaseInvoice, 'دفعة فاتورة شراء', p, 'supplier_id', t); }
+      };
+      const apply = async (p) => {
+        if (p.customer_id) await bump(Customer, p.customer_id, Number(p.amount), t);
+        else { await bump(Supplier, p.supplier_id, -Number(p.amount), t); await payInvoice(PurchaseInvoice, 'دفعة فاتورة شراء', p, 'supplier_id', t); }
+      };
+      await lockParty(row.customer_id ? Customer : Supplier, row.customer_id || row.supplier_id, t);
+      await undo(row);
+      await row.update({ supplier_id: next.supplier_id, customer_id: next.customer_id, amount: next.amount, date: next.date, payment_method: next.payment_method, notes: next.notes }, { transaction: t });
+      await lockParty(row.customer_id ? Customer : Supplier, row.customer_id || row.supplier_id, t);
+      await apply(row);
+    }
+    await t.commit();
+    res.json(row);
+  } catch (err) { if (!t.finished) await t.rollback(); res.status(errorStatus(err)).json({ error: describeError(err) }); }
+}
+
 // Cash Receipts
 // cash discounts are stored as receipts/payments with this method but listed apart (?kind=discount)
 const DISCOUNT = 'خصم نقدي';
@@ -75,6 +135,8 @@ router.post('/cash-receipts', async (req, res) => {
     res.status(201).json(r);
   } catch (err) { if (!t.finished) await t.rollback(); res.status(errorStatus(err)).json({ error: describeError(err) }); }
 });
+
+router.put('/cash-receipts/:id', (req, res) => editMoney(req, res, { Model: CashReceipt, kind: 'receipt' }));
 
 router.delete('/cash-receipts/:id', async (req, res) => {
   const t = await writeTransaction();
@@ -122,6 +184,8 @@ router.post('/cash-payments', async (req, res) => {
     res.status(201).json(p);
   } catch (err) { if (!t.finished) await t.rollback(); res.status(errorStatus(err)).json({ error: describeError(err) }); }
 });
+
+router.put('/cash-payments/:id', (req, res) => editMoney(req, res, { Model: CashPayment, kind: 'payment' }));
 
 router.delete('/cash-payments/:id', async (req, res) => {
   const t = await writeTransaction();

@@ -7,6 +7,7 @@ import api from '../api/axios';
 import { useAuth } from '../hooks/useAuth';
 import BackupCopyPanel from '../components/BackupCopyPanel';
 import { todayStr } from '../utils/today';
+import DateInput from '../components/DateInput';
 
 // the menu opens /settings/<section>; each section is one tab of this page
 const TAB_BY_PATH = { company: 'company', options: 'options', 'change-password': 'password', 'record-protection': 'protection', 'unlock-records': 'unlock', backup: 'backup' };
@@ -259,7 +260,7 @@ export default function SettingsPage() {
             <h2 className="text-lg font-bold text-gray-700">حماية السجلات</h2>
             <p className="text-sm text-gray-600">حماية السجلات تمنع تعديل أو حذف الفواتير والحركات القديمة.</p>
             <div className="grid grid-cols-2 gap-3">
-              <div><label className="form-label">حماية حتى تاريخ</label><input type="date" className="erp-input" value={protectDate} onChange={e => setProtectDate(e.target.value)} /></div>
+              <div><label className="form-label">حماية حتى تاريخ</label><DateInput className="erp-input" value={protectDate} onChange={e => setProtectDate(e.target.value)} /></div>
             </div>
             <p className="text-sm">{protectUntil ? `الحماية مفعّلة حتى ${protectUntil}` : 'الحماية غير مفعّلة'}</p>
             <button onClick={() => protectDate ? saveProtection(protectDate) : toast.error('اختر تاريخ الحماية')} className="erp-btn erp-btn-danger flex items-center gap-1"><MdLock size={18} /> تفعيل الحماية</button>

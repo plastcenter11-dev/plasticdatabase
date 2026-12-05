@@ -8,6 +8,7 @@ import SortButton from '../components/SortButton';
 import usePaged from '../hooks/usePaged';
 import Pager from '../components/Pager';
 import { html, printPage } from '../utils/printPage';
+import { money } from '../utils/money';
 
 const COLUMNS = [
   { key: 'code', label: 'الكود' },
@@ -219,7 +220,7 @@ export default function WarehouseItemsPage() {
       case 'qty': return Number(item.qty).toLocaleString();
       case 'weight': return Number(item.weight).toLocaleString();
       case 'unit': return item.unit || '';
-      case 'purchase_price': return Number(item.purchase_price || 0).toLocaleString();
+      case 'purchase_price': return money(item.purchase_price);
       case 'value': return getValue(item).toLocaleString();
       default: return '';
     }
@@ -352,8 +353,8 @@ export default function WarehouseItemsPage() {
                   </td>
                 )}
                 {isVisible('unit') && <td className="text-gray-500">{item.unit}</td>}
-                {isVisible('purchase_price') && <td className="text-gray-600">{Number(item.purchase_price || 0).toLocaleString()} ج.م</td>}
-                {isVisible('sale_price') && <td className="text-gray-600">{Number(item.sale_price || 0) > 0 ? Number(item.sale_price).toLocaleString() + ' ج.م' : '—'}</td>}
+                {isVisible('purchase_price') && <td className="text-gray-600 whitespace-nowrap">{money(item.purchase_price)} ج.م</td>}
+                {isVisible('sale_price') && <td className="text-gray-600">{Number(item.sale_price || 0) > 0 ? money(item.sale_price) + ' ج.م' : '—'}</td>}
                 {isVisible('value') && <td className="font-bold text-primary">{getValue(item) > 0 ? getValue(item).toLocaleString() + ' ج.م' : '—'}</td>}
                 {item.isFirst && (
                   <td rowSpan={item.rowSpan}>

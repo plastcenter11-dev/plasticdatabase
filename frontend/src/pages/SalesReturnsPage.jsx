@@ -13,6 +13,9 @@ import { todayStr } from '../utils/today';
 import usePaged from '../hooks/usePaged';
 import Pager from '../components/Pager';
 import { html, printPage } from '../utils/printPage';
+import DateInput from '../components/DateInput';
+import { fmtDate } from '../utils/dates';
+import { money } from '../utils/money';
 
 const emptyItem = { item_id: '', quantity: '', weight: '', price: '', discount: 0, total: 0 };
 
@@ -143,10 +146,10 @@ export default function SalesReturnsPage() {
     table{width:100%;border-collapse:collapse;margin:20px 0}th,td{border:1px solid #333;padding:8px;text-align:right}
     th{background:#f0f0f0}.totals{margin-top:15px;text-align:left;font-size:14px}.totals div{margin:4px 0}.total-line{font-size:18px;font-weight:bold}</style></head><body>
     <h1>مرتجع مبيعات</h1>
-    <div class="info"><span>رقم المرتجع: <strong>${r.return_no}</strong></span><span>العميل: <strong>${cust}</strong></span><span>التاريخ: ${r.date}</span></div>
+    <div class="info"><span>رقم المرتجع: <strong>${r.return_no}</strong></span><span>العميل: <strong>${cust}</strong></span><span>التاريخ: ${fmtDate(r.date)}</span></div>
     <table><thead><tr><th>#</th><th>الصنف</th><th>الوزن (كجم)</th><th>العدد</th><th>السعر</th><th>الإجمالي</th></tr></thead>
-    <tbody>${retItems.map((item, i) => html`<tr><td>${i+1}</td><td>${item.Item?.name || '-'}</td><td>${Number(item.weight || 0) > 0 ? Number(item.weight).toLocaleString() : '—'}</td><td>${Number(item.quantity).toLocaleString()}</td><td>${item.price}</td><td>${Number(item.total).toLocaleString()}</td></tr>`)}</tbody></table>
-    <div class="totals"><div class="total-line">الإجمالي: ${Number(r.total).toLocaleString()} ج.م</div></div></body></html>`;
+    <tbody>${retItems.map((item, i) => html`<tr><td>${i+1}</td><td>${item.Item?.name || '-'}</td><td>${Number(item.weight || 0) > 0 ? Number(item.weight).toLocaleString() : '—'}</td><td>${Number(item.quantity).toLocaleString()}</td><td>${money(item.price)}</td><td>${money(item.total)}</td></tr>`)}</tbody></table>
+    <div class="totals"><div class="total-line">الإجمالي: ${money(r.total)} ج.م</div></div></body></html>`;
     printPage(printContent);
   };
 
@@ -175,10 +178,10 @@ export default function SalesReturnsPage() {
               <tr key={r.id} className="cursor-pointer hover:bg-gray-50" onClick={() => setExpanded(prev => { const n = new Set(prev); n.has(r.id) ? n.delete(r.id) : n.add(r.id); return n; })}>
                 <td className="text-center text-gray-400">{expanded.has(r.id) ? <MdKeyboardArrowDown size={18} /> : <MdKeyboardArrowLeft size={18} />}</td>
                 <td className="font-mono text-sm">{r.return_no}</td>
-                <td>{r.date}</td>
+                <td className="whitespace-nowrap">{fmtDate(r.date)}</td>
                 <td className="font-medium">{r.Customer?.name || '-'}</td>
                 <td className="text-sm text-blue-600 font-mono">{r.SalesInvoice?.invoice_no || (r.invoice_id ? `#${r.invoice_id}` : '-')}</td>
-                <td className="font-bold text-red-600">{Number(r.total).toLocaleString()} ج.م</td>
+                <td className="font-bold text-red-600 whitespace-nowrap">{money(r.total)} ج.م</td>
                 <td className="text-sm text-gray-500">{r.reason || '-'}</td>
                 <td onClick={e => e.stopPropagation()} className="flex gap-1">
                   <button onClick={() => handlePrint(r)} className="erp-btn erp-btn-outline py-1 px-2 text-xs"><MdPrint size={14} /></button>
@@ -197,8 +200,8 @@ export default function SalesReturnsPage() {
                             <td className="py-1 px-3">{it.Item?.name || it.item_id}</td>
                             <td className="py-1 px-3">{Number(it.weight || 0) > 0 ? `${Number(it.weight).toLocaleString()} كجم` : '-'}</td>
                             <td className="py-1 px-3">{Number(it.quantity).toLocaleString()}</td>
-                            <td className="py-1 px-3">{Number(it.price).toLocaleString()}</td>
-                            <td className="py-1 px-3 font-medium">{Number(it.total).toLocaleString()} ج.م</td>
+                            <td className="py-1 px-3 whitespace-nowrap">{money(it.price)}</td>
+                            <td className="py-1 px-3 font-medium whitespace-nowrap">{money(it.total)} ج.م</td>
                           </tr>
                         ))}
                       </tbody>
@@ -227,13 +230,13 @@ export default function SalesReturnsPage() {
                 <label className="form-label">الفاتورة (اختياري)</label>
                 <SearchableSelect className="erp-input" value={form.invoice_id} onChange={e => handleInvoiceChange(e.target.value)}>
                   <option value="">— بدون فاتورة —</option>
-                  {salesInvoices.map(i => <option key={i.id} value={i.id}>{i.invoice_no} — {Number(i.total).toLocaleString()} ج.م</option>)}
+                  {salesInvoices.map(i => <option key={i.id} value={i.id}>{i.invoice_no} — {money(i.total)} ج.م</option>)}
                 </SearchableSelect>
               </div>
               <div><label className="form-label">المخزن{needsWarehouse ? ' *' : ''}</label><SearchableSelect className="erp-input" value={form.warehouse_id} onChange={e => setForm(f => ({ ...f, warehouse_id: e.target.value }))}><option value="">— اختر —</option>{warehouses.map(w => <option key={w.id} value={w.id}>{w.name}</option>)}</SearchableSelect></div>
               <div>
                 <label className="form-label">التاريخ *</label>
-                <input type="date" className="erp-input" required value={form.date} onChange={e => setForm(f => ({ ...f, date: e.target.value }))} />
+                <DateInput className="erp-input" required value={form.date} onChange={e => setForm(f => ({ ...f, date: e.target.value }))} />
               </div>
               <div>
                 <label className="form-label">السبب</label>
@@ -281,7 +284,7 @@ export default function SalesReturnsPage() {
                       <td><input type="number" className="erp-input py-1 w-20" value={item.quantity} onFocus={e => e.target.select()} onChange={e => updateItem(idx, 'quantity', e.target.value)} /></td>
                       <td>
                         {form.invoice_id
-                          ? <span className="text-gray-700">{Number(item.price).toLocaleString()} ج.م</span>
+                          ? <span className="text-gray-700">{money(item.price)} ج.م</span>
                           : <input type="number" step="0.01" className="erp-input py-1 w-20" value={item.price} onChange={e => updateItem(idx, 'price', e.target.value)} />
                         }
                       </td>
@@ -291,7 +294,7 @@ export default function SalesReturnsPage() {
                           : <input type="number" className="erp-input py-1 w-16" value={item.discount} onChange={e => updateItem(idx, 'discount', e.target.value)} />
                         }
                       </td>
-                      <td className="font-bold">{Number(item.total).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                      <td className="font-bold whitespace-nowrap">{money(item.total)}</td>
                       {!form.invoice_id && <td>{form.items.length > 1 && <button type="button" onClick={() => setForm(f => ({ ...f, items: f.items.filter((_, i) => i !== idx) }))} className="text-red-500 text-xs cursor-pointer">حذف</button>}</td>}
                     </tr>
                   ))}

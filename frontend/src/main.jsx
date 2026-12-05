@@ -23,7 +23,7 @@ document.addEventListener('keydown', (e) => {
   const isScreenPassword = el instanceof HTMLInputElement && el.type === 'password' && !!el.closest('[data-enter-scope]');
   if (!isList && !isScreenPassword && (!(el instanceof HTMLInputElement) || !ENTER_TYPES.has(el.type))) return;
   e.preventDefault();
-  if (el.classList.contains('erp-select')) return;
+  if (el.classList.contains('erp-select') || el.hasAttribute('data-enter-self')) return; // these move on by themselves
   focusNextField(el, e.shiftKey ? -1 : 1);
 }, true);
 

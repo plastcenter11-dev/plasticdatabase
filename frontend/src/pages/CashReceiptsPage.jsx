@@ -4,12 +4,17 @@ import useAutoRefresh from '../hooks/useAutoRefresh';
 import { toast } from 'react-toastify';
 import Modal from '../components/Modal';
 import SearchableSelect from '../components/SearchableSelect';
-import { MdAdd, MdDelete, MdSearch } from 'react-icons/md';
+import { MdAdd, MdDelete, MdSearch, MdEdit, MdPrint } from 'react-icons/md';
 import api from '../api/axios';
 import { useAuth } from '../hooks/useAuth';
 import { todayStr } from '../utils/today';
 import useServerList from '../hooks/useServerList';
 import Pager from '../components/Pager';
+import DateInput from '../components/DateInput';
+import { fmtDate } from '../utils/dates';
+import { money } from '../utils/money';
+import useCompanyInfo from '../hooks/useCompanyInfo';
+import { printVoucher } from '../utils/voucher';
 
 const emptyForm = { customer_id: '', amount: '', payment_method: 'نقدي', date: todayStr(), notes: '' };
 
@@ -19,6 +24,8 @@ export default function CashReceiptsPage() {
   const [search, setSearch] = useState('');
   const [showModal, setShowModal] = useState(false);
   const [form, setForm] = useState(emptyForm);
+  const [editingId, setEditingId] = useState(null);
+  const company = useCompanyInfo();
 
   const loadLookups = async (opts) => {
     try { setCustomers((await api.get('/customers')).data); }
@@ -34,15 +41,32 @@ export default function CashReceiptsPage() {
 
   const totalAmount = list.summary?.total ?? 0;
   const selectedCustomer = customers.find(c => c.id === Number(form.customer_id));
+  // while editing, the old receipt is already in the balance: the preview takes it back out first
+  const editingOld = editingId ? list.rows.find(r => r.id === editingId) : null;
 
   // an empty screen for a new record (the "new" button, and again after each new record is saved)
-  const openFresh = () => { setForm(emptyForm); setShowModal(true); };
+  const openFresh = () => { setEditingId(null); setForm(emptyForm); setShowModal(true); };
+  const openEdit = (r) => {
+    setEditingId(r.id);
+    setForm({ customer_id: String(r.customer_id || ''), amount: String(r.amount), payment_method: r.payment_method || 'نقدي', date: String(r.date).slice(0, 10), notes: r.notes || '' });
+    setShowModal(true);
+  };
+  const handlePrint = (r) => printVoucher({
+    company, title: 'إيصال استلام نقدية', number: r.receipt_no, date: r.date,
+    partyLabel: 'استلمنا من السيد / السادة', partyName: r.Customer?.name, amount: r.amount,
+    rows: [['طريقة الدفع', r.payment_method]], notes: r.notes,
+  });
 
   const handleSave = async (e) => {
     e.preventDefault();
     if (!form.customer_id || !form.amount) return toast.error('أكمل البيانات');
     try {
-      await api.post('/finance/cash-receipts', { ...form, customer_id: Number(form.customer_id), amount: Number(form.amount) });
+      const body = { ...form, customer_id: Number(form.customer_id), amount: Number(form.amount) };
+      if (editingId) {
+        await api.put(`/finance/cash-receipts/${editingId}`, body);
+        toast.success('تم تعديل التحصيل'); loadData(); setShowModal(false); return;
+      }
+      await api.post('/finance/cash-receipts', body);
       toast.success('تم تسجيل التحصيل');
       loadData(); saveAndNew(() => setShowModal(false), openFresh);
     } catch (err) { toast.error(err.response?.data?.error || 'خطأ'); }
@@ -81,12 +105,16 @@ export default function CashReceiptsPage() {
             {list.rows.map(r => (
               <tr key={r.id}>
                 <td className="font-mono text-sm">{r.receipt_no}</td>
-                <td>{r.date}</td>
+                <td className="whitespace-nowrap">{fmtDate(r.date)}</td>
                 <td className="font-medium">{r.Customer?.name || '-'}</td>
-                <td className="font-bold text-success">{Number(r.amount).toLocaleString()} ج.م</td>
+                <td className="font-bold text-success whitespace-nowrap">{money(r.amount)} ج.م</td>
                 <td><span className="badge badge-blue">{r.payment_method}</span></td>
                 <td className="text-sm text-gray-500">{r.notes}</td>
-                <td>{can('cash_receipts', 'delete') && <button onClick={() => handleDelete(r.id)} className="erp-btn erp-btn-danger py-1 px-2 text-xs"><MdDelete size={14} /></button>}</td>
+                <td><div className="flex gap-1">
+                  <button onClick={() => handlePrint(r)} title="طباعة الإيصال" className="erp-btn erp-btn-outline py-1 px-2 text-xs"><MdPrint size={14} /></button>
+                  {can('cash_receipts', 'edit') && <button onClick={() => openEdit(r)} title="تعديل" className="erp-btn erp-btn-outline py-1 px-2 text-xs"><MdEdit size={14} /></button>}
+                  {can('cash_receipts', 'delete') && <button onClick={() => handleDelete(r.id)} title="حذف" className="erp-btn erp-btn-danger py-1 px-2 text-xs"><MdDelete size={14} /></button>}
+                </div></td>
               </tr>
             ))}
           </tbody>
@@ -95,7 +123,7 @@ export default function CashReceiptsPage() {
       </div>
 
       {showModal && (
-        <Modal title="تحصيل نقدي جديد" onClose={() => setShowModal(false)} width="max-w-md">
+        <Modal title={editingId ? `تعديل تحصيل ${list.rows.find(r => r.id === editingId)?.receipt_no || ''}` : 'تحصيل نقدي جديد'} onClose={() => setShowModal(false)} width="max-w-md">
           <form onSubmit={handleSave} className="space-y-3">
             <div>
               <label className="form-label">العميل *</label>
@@ -105,16 +133,16 @@ export default function CashReceiptsPage() {
               </SearchableSelect>
               {selectedCustomer && (
                 <div className={`mt-1.5 text-sm rounded-lg px-3 py-1.5 space-y-0.5 ${Number(selectedCustomer.balance) > 0 ? 'bg-red-50 text-red-700' : Number(selectedCustomer.balance) < 0 ? 'bg-green-50 text-green-700' : 'bg-gray-50 text-gray-600'}`}>
-                  <div>رصيد العميل الحالي: <strong>{Number(selectedCustomer.balance).toLocaleString()} ج.م</strong></div>
+                  <div>رصيد العميل الحالي: <strong>{money(selectedCustomer.balance)} ج.م</strong></div>
                   {Number(form.amount) > 0 && (
-                    <div>الرصيد المتوقع بعد الدفعة: <strong>{(Number(selectedCustomer.balance) - Number(form.amount)).toLocaleString()} ج.م</strong></div>
+                    <div>الرصيد المتوقع بعد الدفعة: <strong>{money(Number(selectedCustomer.balance) - Number(form.amount) + (editingOld && Number(editingOld.customer_id) === Number(form.customer_id) ? Number(editingOld.amount) : 0))} ج.م</strong></div>
                   )}
                 </div>
               )}
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div><label className="form-label">المبلغ *</label><input type="number" className="erp-input" required value={form.amount} onChange={e => setForm({ ...form, amount: e.target.value })} /></div>
-              <div><label className="form-label">التاريخ</label><input type="date" className="erp-input" value={form.date} onChange={e => setForm({ ...form, date: e.target.value })} /></div>
+              <div><label className="form-label">التاريخ</label><DateInput className="erp-input" value={form.date} onChange={e => setForm({ ...form, date: e.target.value })} /></div>
             </div>
             <div>
               <label className="form-label">طريقة الدفع</label>

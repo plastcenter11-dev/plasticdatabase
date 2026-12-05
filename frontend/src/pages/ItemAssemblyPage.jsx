@@ -11,6 +11,9 @@ import { useAuth } from '../hooks/useAuth';
 import { todayStr } from '../utils/today';
 import useServerList from '../hooks/useServerList';
 import Pager from '../components/Pager';
+import DateInput from '../components/DateInput';
+import { fmtDate } from '../utils/dates';
+import { money } from '../utils/money';
 
 const emptyNewItem = { code: '', name: '', category_id: '', unit: 'كيلو', purchase_price: '', reorder_level: '' };
 
@@ -111,7 +114,6 @@ export default function ItemAssemblyPage() {
   const hasExpense = form.components.some(c => c.is_expense);
   const outputUnit = Number(form.assembled_weight || 0) > 0 ? Number(form.assembled_weight) : Number(form.assembled_qty || 0);
   const outputUnitCost = outputUnit > 0 ? Math.round(((componentsCost + expensesCost) / outputUnit) * 100) / 100 : null;
-  const money = (n) => Number(n).toLocaleString(undefined, { maximumFractionDigits: 2 });
 
   // an empty screen for a new record (the "new" button, and again after each new record is saved)
   const openFresh = () => { setEditing(null); setForm(emptyForm); setShowModal(true); };
@@ -183,13 +185,13 @@ export default function ItemAssemblyPage() {
             {list.loaded && list.total === 0 && <tr><td colSpan={7} className="text-center py-8 text-gray-400">لا توجد عمليات تركيب</td></tr>}
             {list.rows.map(a => (
               <tr key={a.id}>
-                <td>{a.date}</td>
+                <td className="whitespace-nowrap">{fmtDate(a.date)}</td>
                 <td className="font-bold">{a.assembledItem?.name || '-'}</td>
                 <td>{Number(a.assembled_weight || 0).toLocaleString()}</td>
                 <td className="font-bold">{Number(a.assembled_qty).toLocaleString()}</td>
                 <td className="text-sm">{a.outputWarehouse?.name || a.Warehouse?.name || '-'}</td>
                 <td>{(a.components || []).map((c, i) => (c.is_expense
-                  ? <div key={i} className="text-sm text-amber-700">مصاريف إضافية: {Number(c.quantity).toLocaleString()} × {Number(c.price).toLocaleString()} = {(Number(c.quantity) * Number(c.price)).toLocaleString()} ج.م</div>
+                  ? <div key={i} className="text-sm text-amber-700">مصاريف إضافية: {Number(c.quantity).toLocaleString()} × {money(c.price)} = {(Number(c.quantity) * Number(c.price)).toLocaleString()} ج.م</div>
                   : <div key={i} className="text-sm text-gray-600">{c.Item?.name || '-'} — {c.Warehouse?.name || '-'}: {Number(c.weight || 0).toLocaleString()} كجم ({Number(c.quantity).toLocaleString()})</div>))}</td>
                 <td>
                   <div className="flex gap-1">
@@ -215,7 +217,7 @@ export default function ItemAssemblyPage() {
                   <button type="button" title="إضافة صنف جديد" onClick={openNewItem} className="border border-primary text-primary hover:bg-primary/10 rounded py-1 px-1.5 shrink-0 flex items-center gap-0.5 cursor-pointer text-[10px] leading-none whitespace-nowrap"><MdAdd size={12} /> صنف جديد</button>
                 </div>
               </div>
-              <div><label className="form-label">التاريخ *</label><input type="date" className="erp-input" required value={form.date} onChange={e => setForm({ ...form, date: e.target.value })} /></div>
+              <div><label className="form-label">التاريخ *</label><DateInput className="erp-input" required value={form.date} onChange={e => setForm({ ...form, date: e.target.value })} /></div>
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div><label className="form-label">الوزن (كجم)</label><input type="number" step="0.01" className="erp-input" value={form.assembled_weight} onChange={e => setForm({ ...form, assembled_weight: e.target.value })} /></div>

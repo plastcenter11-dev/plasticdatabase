@@ -1,6 +1,8 @@
 ﻿import { useState, useEffect } from 'react';
 import { MdSearch } from 'react-icons/md';
 import api from '../api/axios';
+import { fmtDate } from '../utils/dates';
+import { money } from '../utils/money';
 
 export default function ItemInquiryPage() {
   const [items, setItems] = useState([]);
@@ -68,7 +70,7 @@ export default function ItemInquiryPage() {
               <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-sm">
                 <div className="bg-gray-50 rounded-lg p-3"><div className="text-gray-500 text-xs mb-1">الكود</div><div className="font-bold font-mono">{itemData.code}</div></div>
                 <div className="bg-gray-50 rounded-lg p-3"><div className="text-gray-500 text-xs mb-1">الوحدة</div><div className="font-bold">{itemData.unit}</div></div>
-                <div className="bg-gray-50 rounded-lg p-3"><div className="text-gray-500 text-xs mb-1">سعر الشراء</div><div className="font-bold">{Number(itemData.purchase_price || 0).toLocaleString()} ج.م</div></div>
+                <div className="bg-gray-50 rounded-lg p-3"><div className="text-gray-500 text-xs mb-1">سعر الشراء</div><div className="font-bold">{money(itemData.purchase_price)} ج.م</div></div>
                 <div className="bg-gray-50 rounded-lg p-3"><div className="text-gray-500 text-xs mb-1">حد الطلب</div><div className="font-bold">{itemData.reorder_level || 0}</div></div>
               </div>
             </div>
@@ -101,7 +103,7 @@ export default function ItemInquiryPage() {
                     <tbody>
                       {movements.map((m, i) => (
                         <tr key={i}>
-                          <td>{m.date}</td>
+                          <td className="whitespace-nowrap">{fmtDate(m.date)}</td>
                           <td><span className={`badge ${m.movement_type === 'إضافة' || m.movement_type === 'فاتورة شراء' ? 'badge-green' : 'badge-red'}`}>{m.movement_type}</span></td>
                           <td>{m.Warehouse?.name}</td>
                           <td className="font-bold">{Number(m.weight || 0).toLocaleString()}</td>

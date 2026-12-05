@@ -4,6 +4,9 @@ import api from '../api/axios';
 import SearchableSelect from '../components/SearchableSelect';
 import { todayStr } from '../utils/today';
 import { html, printPage } from '../utils/printPage';
+import DateInput from '../components/DateInput';
+import { fmtDate } from '../utils/dates';
+import { money } from '../utils/money';
 
 export default function SupplierStatementPage() {
   const [suppliers, setSuppliers] = useState([]);
@@ -41,8 +44,8 @@ export default function SupplierStatementPage() {
     <div class="info"><span>المورد: <strong>${supplierName}</strong></span><span>من: ${dateFrom} إلى: ${dateTo}</span></div>
     <table><thead><tr><th>التاريخ</th><th>البيان</th><th>مدين (عليه)</th><th>دائن (له)</th><th>رصيد مدين</th><th>رصيد دائن</th></tr></thead>
     <tbody>${rows.map(r => html`
-      <tr><td>${r.date || ''}</td><td>${r.type} ${r.reference}${r.check_due_date ? ` — استحقاق: ${r.check_due_date}` : ''}${r.check_bounced_date ? ` — ارتداد: ${r.check_bounced_date}` : ''}${r.check_status ? ` (${r.check_status === 'bounced' ? 'مرتد' : r.check_status === 'collected' ? 'تم التحصيل' : 'قيد الانتظار'})` : ''}</td><td>${r.debit ? Number(r.debit).toLocaleString() : ''}</td><td>${r.credit ? Number(r.credit).toLocaleString() : ''}</td><td>${fmt(balSplit(r.balance).debit)}</td><td>${fmt(balSplit(r.balance).credit)}</td></tr>
-      ${r.items?.length ? html`<tr class="sub"><td colspan="6"><table style="width:100%;font-size:12px"><thead><tr><th>الصنف</th><th>الوزن (كجم)</th><th>العدد</th><th>السعر</th><th>الإجمالي</th></tr></thead><tbody>${r.items.map(it => html`<tr><td>${it.Item?.name || ''}</td><td>${Number(it.weight || 0) > 0 ? Number(it.weight).toLocaleString() : '—'}</td><td>${Number(it.quantity).toLocaleString()}</td><td>${Number(it.price).toLocaleString()}</td><td>${Number(it.total).toLocaleString()}</td></tr>`)}</tbody></table></td></tr>` : ''}
+      <tr><td>${r.date || ''}</td><td>${r.type} ${r.reference}${r.check_due_date ? ` — استحقاق: ${r.check_due_date}` : ''}${r.check_bounced_date ? ` — ارتداد: ${r.check_bounced_date}` : ''}${r.check_status ? ` (${r.check_status === 'bounced' ? 'مرتد' : r.check_status === 'collected' ? 'تم التحصيل' : 'قيد الانتظار'})` : ''}</td><td>${r.debit ? money(r.debit) : ''}</td><td>${r.credit ? money(r.credit) : ''}</td><td>${fmt(balSplit(r.balance).debit)}</td><td>${fmt(balSplit(r.balance).credit)}</td></tr>
+      ${r.items?.length ? html`<tr class="sub"><td colspan="6"><table style="width:100%;font-size:12px"><thead><tr><th>الصنف</th><th>الوزن (كجم)</th><th>العدد</th><th>السعر</th><th>الإجمالي</th></tr></thead><tbody>${r.items.map(it => html`<tr><td>${it.Item?.name || ''}</td><td>${Number(it.weight || 0) > 0 ? Number(it.weight).toLocaleString() : '—'}</td><td>${Number(it.quantity).toLocaleString()}</td><td>${money(it.price)}</td><td>${money(it.total)}</td></tr>`)}</tbody></table></td></tr>` : ''}
     `)}</tbody></table>
     </body></html>`;
     printPage(printContent);
@@ -59,8 +62,8 @@ export default function SupplierStatementPage() {
             {suppliers.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
           </SearchableSelect>
         </div>
-        <div><label className="form-label">من</label><input type="date" className="erp-input" value={dateFrom} onChange={e => setDateFrom(e.target.value)} /></div>
-        <div><label className="form-label">إلى</label><input type="date" className="erp-input" value={dateTo} onChange={e => setDateTo(e.target.value)} /></div>
+        <div><label className="form-label">من</label><DateInput className="erp-input" value={dateFrom} onChange={e => setDateFrom(e.target.value)} /></div>
+        <div><label className="form-label">إلى</label><DateInput className="erp-input" value={dateTo} onChange={e => setDateTo(e.target.value)} /></div>
         {supplierId && <button onClick={handlePrint} className="erp-btn erp-btn-outline flex items-center gap-1"><MdPrint size={18} /> طباعة</button>}
       </div>
 
@@ -74,7 +77,7 @@ export default function SupplierStatementPage() {
               {rows.length === 0 && <tr><td colSpan={6} className="text-center py-8 text-gray-400">لا توجد حركات</td></tr>}
               {rows.map((r, i) => (
                 <tr key={i}>
-                  <td>{r.date}</td>
+                  <td className="whitespace-nowrap">{fmtDate(r.date)}</td>
                   <td>
                     <div className="flex flex-col gap-1">
                       <div className="flex items-center gap-2 flex-wrap">
@@ -102,13 +105,13 @@ export default function SupplierStatementPage() {
                               ? Number(it.weight || 0) * Number(it.price || 0)
                               : Number(it.quantity || 0) * Number(it.price || 0));
                             return (
-                              <div key={j}>{it.Item?.name || it.item_id} — {unit} × {Number(it.price).toLocaleString()} = <span className="text-gray-700 font-medium">{lineTotal.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ج.م</span></div>
+                              <div key={j}>{it.Item?.name || it.item_id} — {unit} × {money(it.price)} = <span className="text-gray-700 font-medium">{lineTotal.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ج.م</span></div>
                             );
                           })}
                           {(r.discount > 0 || r.tax_amount > 0) && (
                             <div className="flex gap-3 pt-0.5 border-t border-gray-200 flex-wrap">
                               {r.discount > 0 && <span className="text-red-500">خصم: {Number(r.discount).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ج.م</span>}
-                              {r.tax_amount > 0 && <span className="text-green-600">ضريبة ({r.tax_rate}%): {Number(r.tax_amount).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ج.م</span>}
+                              {r.tax_amount > 0 && <span className="text-green-600">ضريبة ({r.tax_rate}%): {money(r.tax_amount)} ج.م</span>}
                               <span className="font-bold text-gray-800">الإجمالي: {Number(r.debit || r.credit).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ج.م</span>
                             </div>
                           )}
@@ -116,8 +119,8 @@ export default function SupplierStatementPage() {
                       )}
                     </div>
                   </td>
-                  <td className={r.debit ? 'text-green-600 font-medium' : ''}>{r.debit ? Number(r.debit).toLocaleString() : ''}</td>
-                  <td className={r.credit ? 'text-red-600 font-medium' : ''}>{r.credit ? Number(r.credit).toLocaleString() : ''}</td>
+                  <td className={r.debit ? 'text-green-600 font-medium' : ''}>{r.debit ? money(r.debit) : ''}</td>
+                  <td className={r.credit ? 'text-red-600 font-medium' : ''}>{r.credit ? money(r.credit) : ''}</td>
                   <td className="font-bold">{fmt(balSplit(r.balance).debit)}</td>
                   <td className="font-bold">{fmt(balSplit(r.balance).credit)}</td>
                 </tr>

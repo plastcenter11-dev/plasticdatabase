@@ -1,6 +1,8 @@
+import { fmtDate } from '../utils/dates';
 import { useState, useEffect, useCallback } from 'react';
 import { MdSearch, MdExpandMore, MdChevronLeft, MdChevronRight } from 'react-icons/md';
 import api from '../api/axios';
+import DateInput from '../components/DateInput';
 
 const PAGE = 50;
 
@@ -43,7 +45,7 @@ const show = (v, key, refs) => {
   if (typeof v === 'object') return JSON.stringify(v);
   return String(v);
 };
-const when = (iso) => { const d = new Date(iso); return `${d.toLocaleDateString('en-CA')} ${d.toLocaleTimeString('en-GB')}`; };
+const when = (iso) => { const d = new Date(iso); return `${fmtDate(d.toLocaleDateString('en-CA'))} ${d.toLocaleTimeString('en-GB')}`; };
 
 function Details({ row, refs }) {
   const c = row.changes;
@@ -119,8 +121,8 @@ export default function AuditLogPage() {
       </div>
 
       <form onSubmit={apply} className="page-card !p-3 grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-3 items-end">
-        <div><label className="form-label">من تاريخ</label><input type="date" className="erp-input" value={filters.from} onChange={e => set('from', e.target.value)} /></div>
-        <div><label className="form-label">إلى تاريخ</label><input type="date" className="erp-input" value={filters.to} onChange={e => set('to', e.target.value)} /></div>
+        <div><label className="form-label">من تاريخ</label><DateInput className="erp-input" value={filters.from} onChange={e => set('from', e.target.value)} /></div>
+        <div><label className="form-label">إلى تاريخ</label><DateInput className="erp-input" value={filters.to} onChange={e => set('to', e.target.value)} /></div>
         <div>
           <label className="form-label">المستخدم</label>
           <select className="erp-input" value={filters.username} onChange={e => set('username', e.target.value)}>

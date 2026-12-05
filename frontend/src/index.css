@@ -73,6 +73,20 @@ select.erp-input,
 .erp-table tbody tr:hover {
   @apply bg-blue-50/50;
 }
+/* a list wider than the screen (a laptop with the shortcuts panel open) scrolls sideways, but its last column -
+   the buttons: print, edit, post, delete - stays in view at the left edge */
+.overflow-x-auto > .erp-table th:last-child,
+.overflow-x-auto > .erp-table td:last-child {
+  position: sticky; left: 0; z-index: 1;
+  box-shadow: 6px 0 6px -6px rgba(0, 0, 0, 0.18);
+}
+.overflow-x-auto > .erp-table td:last-child { background: #fff; }
+.overflow-x-auto > .erp-table th:last-child { @apply bg-gray-100; }
+.overflow-x-auto > .erp-table tbody tr:hover td:last-child { background: #f5f8ff; }
+/* a little less space around each cell on laptop screens, so more columns fit */
+@media (max-width: 1500px) {
+  .erp-table th, .erp-table td { padding-left: 0.5rem; padding-right: 0.5rem; }
+}
 /* on a phone a table keeps the width its columns need and is scrolled sideways inside its box,
    instead of being squeezed until the figures are cut off */
 @media (max-width: 767px) {

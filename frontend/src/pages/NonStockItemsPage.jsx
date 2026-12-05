@@ -6,6 +6,7 @@ import SearchableSelect from '../components/SearchableSelect';
 import { MdAdd, MdEdit, MdDelete, MdSearch } from 'react-icons/md';
 import api from '../api/axios';
 import { useAuth } from '../hooks/useAuth';
+import { money } from '../utils/money';
 
 const emptyForm = { code: '', name: '', unit: 'خدمة', purchase_price: '', sale_price: '', category_id: '', is_stockable: false };
 
@@ -88,8 +89,8 @@ export default function NonStockItemsPage() {
                 <td className="font-mono text-sm text-gray-500">{item.code}</td>
                 <td className="font-medium">{item.name}</td>
                 <td>{item.unit}</td>
-                <td>{Number(item.purchase_price || 0).toLocaleString()} ج.م</td>
-                <td>{Number(item.sale_price || 0).toLocaleString()} ج.م</td>
+                <td className="whitespace-nowrap">{money(item.purchase_price)} ج.م</td>
+                <td className="whitespace-nowrap">{money(item.sale_price)} ج.م</td>
                 <td><span className="text-xs bg-gray-100 px-2 py-0.5 rounded">{categories.find(c => c.id === item.category_id)?.name || '—'}</span></td>
                 <td className="flex gap-1">
                   {can('items', 'edit') && <button onClick={() => openEdit(item)} className="erp-btn erp-btn-outline py-1 px-2 text-xs"><MdEdit size={14} /></button>}

@@ -12,6 +12,7 @@ import api from '../api/axios';
 import { useAuth } from '../hooks/useAuth';
 import usePaged from '../hooks/usePaged';
 import Pager from '../components/Pager';
+import { money } from '../utils/money';
 
 const emptyForm = { name: '', phone: '', address: '', sales_rep: '', credit_limit: '', is_active: true };
 
@@ -126,7 +127,7 @@ export default function CustomersPage() {
                 <td className="font-mono text-sm">{c.phone}</td>
                 <td className="text-sm">{c.sales_rep}</td>
                 <td className="text-gray-600 text-sm">{c.address}</td>
-                <td className={Number(c.balance) > 0 ? 'text-red-600 font-bold' : 'text-green-600'}>{Number(c.balance).toLocaleString()} ج.م</td>
+                <td className={Number(c.balance) > 0 ? 'text-red-600 font-bold' : 'text-green-600'}>{money(c.balance)} ج.م</td>
                 <td>{Number(c.credit_limit).toLocaleString()} ج.م</td>
                 <td>{c.is_active ? <span className="badge badge-green">نشط</span> : <span className="badge badge-gray">غير نشط</span>}</td>
                 <td>

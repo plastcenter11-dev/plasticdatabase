@@ -8,8 +8,10 @@
 const { sequelize } = require('../models');
 
 const SERIES = {
-  SI: { table: 'sales_invoices', column: 'invoice_no', prefix: 'SI-', pad: 6 },
-  PI: { table: 'purchase_invoices', column: 'invoice_no', prefix: 'PI-', pad: 6 },
+  // invoices get their number when posted (drafts carry a temporary one), so the numbers have no gaps: the
+  // first number follows the last real number, not the row ids that deleted drafts used up
+  SI: { table: 'sales_invoices', column: 'invoice_no', prefix: 'SI-', pad: 6, numbersOnly: true },
+  PI: { table: 'purchase_invoices', column: 'invoice_no', prefix: 'PI-', pad: 6, numbersOnly: true },
   CR: { table: 'cash_receipts', column: 'receipt_no', prefix: 'CR-', pad: 6 },
   CP: { table: 'cash_payments', column: 'payment_no', prefix: 'CP-', pad: 6 },
   SR: { table: 'sales_returns', column: 'return_no', prefix: 'SR-', pad: 6 },
@@ -19,7 +21,7 @@ const SERIES = {
 
 async function seedFor(s, t) {
   const [[row]] = await sequelize.query(`SELECT COALESCE(MAX(id), 0) AS m FROM ${s.table}`, { transaction: t });
-  let seed = Number(row.m) || 0;
+  let seed = s.numbersOnly ? 0 : (Number(row.m) || 0);
   if (s.plain) {
     const [[n]] = await sequelize.query(`SELECT COALESCE(MAX(CAST(${s.column} AS UNSIGNED)), 0) AS m FROM ${s.table}`, { transaction: t });
     return Math.max(seed, Number(n.m) || 0);
@@ -49,4 +51,12 @@ async function nextNumber(series, t) {
   return s.plain ? next : `${s.prefix}${String(next).padStart(s.pad, '0')}`;
 }
 
-module.exports = { nextNumber, SERIES };
+// A draft invoice's temporary number. The real one (SI-000124) is given when it is posted, so deleting a draft
+// leaves no gap in the invoice numbers. A number typed by hand (automatic numbering off) is kept as it is.
+const DRAFT_PREFIX = 'مسودة-';
+const isDraftNumber = (no) => String(no || '').startsWith(DRAFT_PREFIX);
+// a unique placeholder for the moment the row is created; draftNumberFor gives the one that stays (with the row id)
+const draftPlaceholder = () => DRAFT_PREFIX + 'new-' + Date.now() + '-' + Math.floor(Math.random() * 1e9);
+const draftNumberFor = (id) => DRAFT_PREFIX + id;
+
+module.exports = { nextNumber, SERIES, DRAFT_PREFIX, isDraftNumber, draftPlaceholder, draftNumberFor };

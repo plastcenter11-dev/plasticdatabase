@@ -3,6 +3,9 @@ import { MdPrint, MdSearch } from 'react-icons/md';
 import api from '../api/axios';
 import { todayStr, yearStartStr } from '../utils/today';
 import { html, printPage } from '../utils/printPage';
+import DateInput from '../components/DateInput';
+import { fmtDate } from '../utils/dates';
+import { money } from '../utils/money';
 
 export default function ExpensesReportPage() {
   const [expenses, setExpenses] = useState([]);
@@ -28,7 +31,7 @@ export default function ExpensesReportPage() {
   }, {});
 
   const handlePrint = () => {
-    const rows = filtered.map(e => html`<tr><td>${e.date}</td><td>${e.description}</td><td>${e.category || '—'}</td><td>${Number(e.amount).toLocaleString()}</td></tr>`);
+    const rows = filtered.map(e => html`<tr><td>${fmtDate(e.date)}</td><td>${e.description}</td><td>${e.category || '—'}</td><td>${money(e.amount)}</td></tr>`);
     printPage(html`<html dir="rtl"><head><title>تقرير مصروفات</title>
       <style>body{font-family:Cairo,sans-serif;padding:40px;direction:rtl}table{width:100%;border-collapse:collapse}th,td{border:1px solid #333;padding:6px;text-align:right;font-size:13px}th{background:#f0f0f0}</style></head>
       <body><h2 style="text-align:center">تقرير المصروفات من ${from} إلى ${to}</h2>
@@ -47,8 +50,8 @@ export default function ExpensesReportPage() {
 
       <div className="bg-white rounded-xl shadow-sm p-4">
         <div className="flex flex-wrap gap-3 items-end">
-          <div><label className="form-label">من تاريخ</label><input type="date" className="erp-input" value={from} onChange={e => setFrom(e.target.value)} /></div>
-          <div><label className="form-label">إلى تاريخ</label><input type="date" className="erp-input" value={to} onChange={e => setTo(e.target.value)} /></div>
+          <div><label className="form-label">من تاريخ</label><DateInput className="erp-input" value={from} onChange={e => setFrom(e.target.value)} /></div>
+          <div><label className="form-label">إلى تاريخ</label><DateInput className="erp-input" value={to} onChange={e => setTo(e.target.value)} /></div>
           <div>
             <label className="form-label">التصنيف</label>
             <select className="erp-input" value={category} onChange={e => setCategory(e.target.value)}>
@@ -85,10 +88,10 @@ export default function ExpensesReportPage() {
             {filtered.length === 0 && <tr><td colSpan={4} className="text-center py-8 text-gray-400">لا توجد بيانات</td></tr>}
             {filtered.map(e => (
               <tr key={e.id}>
-                <td>{e.date}</td>
+                <td className="whitespace-nowrap">{fmtDate(e.date)}</td>
                 <td>{e.description}</td>
                 <td><span className="text-xs bg-gray-100 px-2 py-0.5 rounded">{e.category || '—'}</span></td>
-                <td className="font-bold">{Number(e.amount).toLocaleString()} ج.م</td>
+                <td className="font-bold whitespace-nowrap">{money(e.amount)} ج.م</td>
               </tr>
             ))}
           </tbody>

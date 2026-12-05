@@ -102,7 +102,11 @@ describe('credit sales without a credit limit', () => {
 describe('invoice numbering', () => {
   test('automatic by default, typed number required when switched off', async () => {
     const auto = await request(app).post('/api/sales-invoices').set(as(clerk)).send(salesBody());
-    expect(auto.body.invoice_no).toMatch(/^SI-/);
+    // a saved draft carries a temporary number; the real SI- number is given when it is posted
+    expect(auto.body.invoice_no).toBe(`مسودة-${auto.body.id}`);
+    await stockIn();
+    expect((await request(app).post(`/api/sales-invoices/${auto.body.id}/post`).set(as(clerk))).status).toBe(200);
+    expect((await request(app).get(`/api/sales-invoices/${auto.body.id}`).set(as(clerk))).body.invoice_no).toMatch(/^SI-/);
     await setOption('opt_auto_numbering', '0');
     const missing = await request(app).post('/api/sales-invoices').set(as(clerk)).send(salesBody());
     expect(missing.status).toBe(400);

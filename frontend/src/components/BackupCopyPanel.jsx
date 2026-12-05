@@ -1,10 +1,11 @@
+import { fmtDate } from '../utils/dates';
 import { useState, useEffect, useCallback } from 'react';
 import { toast } from 'react-toastify';
 import { MdFolder, MdFolderOpen, MdArrowUpward, MdUsb, MdCheckCircle, MdError } from 'react-icons/md';
 import api from '../api/axios';
 import Modal from './Modal';
 
-const when = (iso) => { const d = new Date(iso); return `${d.toLocaleDateString('en-CA')} ${d.toLocaleTimeString('en-GB')}`; };
+const when = (iso) => { const d = new Date(iso); return `${fmtDate(d.toLocaleDateString('en-CA'))} ${d.toLocaleTimeString('en-GB')}`; };
 
 // Pick the folder where a second copy of every daily backup goes (a USB drive, a synced cloud
 // folder, a network share), try it, and take a backup right now.

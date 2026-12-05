@@ -8,7 +8,8 @@ const { missingWarehouseError } = require('../utils/invoiceWarehouse');
 const { invoiceNumberError, belowCostError, creditError, approvalError } = require('../utils/invoiceRules');
 const { clean } = require('../utils/clean');
 const { computeInvoice } = require('../utils/invoiceMath');
-const { nextNumber } = require('../utils/numbering');
+const { nextNumber, isDraftNumber, draftPlaceholder, draftNumberFor } = require('../utils/numbering');
+const { listBalances } = require('../utils/stockBalances');
 const { lockStock, lockMany } = require('../utils/stockOps');
 const { bump } = require('../utils/balances');
 const { dateError } = require('../utils/dateGuard');
@@ -36,6 +37,12 @@ router.get('/last-price/:itemId', async (req, res) => {
   } catch (err) { res.status(errorStatus(err)).json({ error: describeError(err) }); }
 });
 
+// stock left in each warehouse, so the invoice screen can show it next to each line (also for users without the stock screens)
+router.get('/stock-balances', async (req, res) => {
+  try { res.json(await listBalances()); }
+  catch (err) { res.status(errorStatus(err)).json({ error: describeError(err) }); }
+});
+
 router.get('/:id', async (req, res) => {
   try {
     const inv = await SalesInvoice.findByPk(req.params.id, { include: [Customer, Employee, { model: SalesInvoiceItem, as: 'items', include: [Item] }] });
@@ -57,8 +64,11 @@ router.post('/', async (req, res) => {
     if (closedErr) { await t.rollback(); return res.status(400).json({ error: closedErr }); }
     const ruleErr = await invoiceNumberError(data, t) || await belowCostError(items, t);
     if (ruleErr) { await t.rollback(); return res.status(400).json({ error: ruleErr }); }
-    data.invoice_no = data.invoice_no || await nextNumber('SI', t);
+    // no number typed: a draft number now, the real SI- number when it is posted (no gaps from deleted drafts)
+    const autoNumber = !String(data.invoice_no || '').trim();
+    if (autoNumber) data.invoice_no = draftPlaceholder();
     const inv = await SalesInvoice.create(data, { transaction: t });
+    if (autoNumber) await inv.update({ invoice_no: draftNumberFor(inv.id) }, { transaction: t });
     if (items?.length) await SalesInvoiceItem.bulkCreate(items.map(i => ({ ...i, invoice_id: inv.id })), { transaction: t });
     await t.commit();
     res.status(201).json(await SalesInvoice.findByPk(inv.id, { include: [{ model: SalesInvoiceItem, as: 'items' }] }));
@@ -157,7 +167,8 @@ router.post('/:id/post', async (req, res) => {
       }
     }
 
-    await inv.update({ status: 'posted' }, { transaction: t });
+    // the real invoice number is given now (a draft only had a temporary one)
+    await inv.update({ status: 'posted', ...(isDraftNumber(inv.invoice_no) ? { invoice_no: await nextNumber('SI', t) } : {}) }, { transaction: t });
 
     // Update customer balance by the unpaid remainder of the invoice
     if (inv.customer_id) {
