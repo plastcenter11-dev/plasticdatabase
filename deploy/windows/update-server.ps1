@@ -47,7 +47,7 @@ function Stop-Server {
   throw 'The running server could not be stopped.'
 }
 function Build-All {
-  Push-Location $backend; Native { npm install --no-audit --no-fund }; if ($LASTEXITCODE) { throw 'backend npm install failed' }; Pop-Location
+  Push-Location $backend; Native { npm install --omit=dev --no-audit --no-fund }; if ($LASTEXITCODE) { throw 'backend npm install failed' }; Pop-Location
   Push-Location $front;   Native { npm install --no-audit --no-fund }; if ($LASTEXITCODE) { throw 'frontend npm install failed' }
   Native { npm run build }; if ($LASTEXITCODE) { throw 'frontend build failed' }; Pop-Location
 }

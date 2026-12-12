@@ -43,7 +43,7 @@ Write-Host "Project : $root`nNode    : $node`nPort    : $Port"
 
 # ---- 1. build ---------------------------------------------------------------------------------
 Step '1/6 Screens and packages'
-Do-It 'npm install (backend)'  { Push-Location $backend; Native { npm install --no-audit --no-fund }; if ($LASTEXITCODE) { throw 'backend npm install failed' }; Pop-Location }
+Do-It 'npm install (backend)'  { Push-Location $backend; Native { npm install --omit=dev --no-audit --no-fund }; if ($LASTEXITCODE) { throw 'backend npm install failed' }; Pop-Location }
 Do-It 'npm install + build (frontend)' {
   Push-Location $front
   Native { npm install --no-audit --no-fund }; if ($LASTEXITCODE) { throw 'frontend npm install failed' }
