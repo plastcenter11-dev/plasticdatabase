@@ -24,10 +24,9 @@ const path = require('path');
 const readline = require('readline');
 const { Writable } = require('stream');
 const { spawnSync } = require('child_process');
-const mysql = require('mysql2/promise');
 const bcrypt = require('bcryptjs');
 
-const KEEP = new Set(['users', 'settings']);
+const { connect, plan, wipe } = require('../utils/wipeData');
 const args = process.argv.slice(2);
 const onlyAdmin = args.includes('--only-admin');
 const noBackup = args.includes('--no-backup'); // for tests on a throw-away database only
@@ -50,15 +49,9 @@ async function ask(question, { hidden = false } = {}) {
 (async () => {
   const dbName = dbArg ? dbArg.slice('--database='.length).trim() : process.env.DB_NAME;
   if (!dbName) { console.error('No database name: set DB_NAME in backend/.env or pass --database=NAME.'); process.exitCode = 1; return; }
-  const db = await mysql.createConnection({
-    host: process.env.DB_HOST, port: Number(process.env.DB_PORT || 3306),
-    user: process.env.DB_USER, password: process.env.DB_PASS, database: dbName,
-  });
+  const db = await connect(dbName);
   try {
-    const [tables] = await db.query("SELECT table_name AS t FROM information_schema.tables WHERE table_schema = DATABASE() AND table_type = 'BASE TABLE' ORDER BY table_name");
-    const rowsOf = async (t) => (await db.query(`SELECT COUNT(*) AS c FROM \`${t}\``))[0][0].c;
-    const filled = [];
-    for (const { t } of tables) { if (KEEP.has(t)) continue; const c = await rowsOf(t); if (c) filled.push([t, c]); }
+    const filled = (await plan(db)).tables.map(x => [x.table, x.rows]);
     const [users] = await db.query('SELECT username, password FROM users ORDER BY id');
     const admin = users.find(u => String(u.username).toLowerCase() === 'admin');
 
@@ -82,13 +75,7 @@ async function ask(question, { hidden = false } = {}) {
       if (b.status !== 0) { console.error('\nThe backup FAILED, so nothing was deleted. Fix the backup first.'); process.exitCode = 1; return; }
     }
 
-    await db.query('SET FOREIGN_KEY_CHECKS = 0');
-    for (const { t } of tables) if (!KEEP.has(t)) await db.query(`TRUNCATE TABLE \`${t}\``);
-    if (onlyAdmin) await db.query("DELETE FROM users WHERE LOWER(username) <> 'admin'");
-    await db.query('SET FOREIGN_KEY_CHECKS = 1');
-
-    const left = [];
-    for (const { t } of tables) { if (KEEP.has(t)) continue; const c = await rowsOf(t); if (c) left.push(`${t}=${c}`); }
+    const left = await wipe(db, { keepUsers: onlyAdmin ? { username: 'admin' } : null });
     if (left.length) { console.error(`\nSomething was not emptied: ${left.join(', ')}`); process.exitCode = 1; return; }
     console.log('\nDone. The database is clean. Next: sign in, create the financial year, then the warehouses, items, customers and suppliers.');
   } finally {

@@ -36,6 +36,7 @@ import OpeningBalancesPage from './pages/OpeningBalancesPage';
 import EmployeesPage from './pages/EmployeesPage';
 import UsersPage from './pages/UsersPage';
 import IntegrityPage from './pages/IntegrityPage';
+import WipeDataPage from './pages/WipeDataPage';
 import SettingsPage from './pages/SettingsPage';
 import WarehouseItemsPage from './pages/WarehouseItemsPage';
 import SalesReturnsPage from './pages/SalesReturnsPage';
@@ -147,6 +148,7 @@ function AppRoutes() {
         <Route path="settings/options" element={<AdminRoute><SettingsPage /></AdminRoute>} />
         <Route path="users" element={<AdminRoute><UsersPage /></AdminRoute>} />
         <Route path="settings/integrity" element={<AdminRoute><IntegrityPage /></AdminRoute>} />
+        <Route path="settings/wipe-data" element={<AdminRoute><WipeDataPage /></AdminRoute>} />
         <Route path="settings/record-protection" element={<AdminRoute><SettingsPage /></AdminRoute>} />
         <Route path="settings/change-password" element={<SettingsPage />} />
         <Route path="settings/unlock-records" element={<AdminRoute><SettingsPage /></AdminRoute>} />

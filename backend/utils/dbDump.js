@@ -135,4 +135,17 @@ async function restoreDatabase(file) {
   }
 }
 
-module.exports = { findMysqlBin, backupProblem, dumpToFile, importFile, restoreDatabase };
+// A complete copy of the database before something destructive (clearing all data). Not named
+// "plasticdb-backup-…" so it never passes for a daily backup, and the daily job never deletes it. Returns the path;
+// throws (and leaves no half file) when the copy could not be made.
+const BEFORE_WIPE = 'plasticdb-before-wipe-';
+async function copyBeforeWipe() {
+  fs.mkdirSync(BACKUP_DIR(), { recursive: true });
+  const stamp = new Date().toISOString().replace(/[:T]/g, '-').slice(0, 19);
+  const file = path.join(BACKUP_DIR(), `${BEFORE_WIPE}${stamp}.sql`);
+  try { await dumpToFile(file); }
+  catch (err) { fs.rmSync(file, { force: true }); throw err; }
+  return file;
+}
+
+module.exports = { findMysqlBin, backupProblem, dumpToFile, importFile, restoreDatabase, copyBeforeWipe };
