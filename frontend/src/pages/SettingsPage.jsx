@@ -12,6 +12,30 @@ import DateInput from '../components/DateInput';
 // the menu opens /settings/<section>; each section is one tab of this page
 const TAB_BY_PATH = { company: 'company', options: 'options', 'change-password': 'password', 'record-protection': 'protection', 'unlock-records': 'unlock', backup: 'backup' };
 
+// Restoring a big file takes many minutes. Its state lives outside the component so that leaving this tab does not
+// lose the result, and the page shows a message that stays (a toast disappears after a few seconds).
+let restoreJob = null; // { status: 'running' | 'done' | 'error', file, startedAt, endedAt, error, safety }
+const restoreListeners = new Set();
+const setRestoreJob = (job) => { restoreJob = job; restoreListeners.forEach(f => f(job)); };
+const clock = (ms) => { const t = Math.max(0, Math.floor(ms / 1000)); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`; };
+
+async function startRestore(file) {
+  const job = { status: 'running', file: file.name, startedAt: Date.now() };
+  setRestoreJob(job);
+  try {
+    const formData = new FormData();
+    formData.append('file', file);
+    const res = await fetch('/api/backup/restore', { method: 'POST', headers: { Authorization: `Bearer ${sessionGet('token')}` }, body: formData });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || 'فشلت الاستعادة');
+    setRestoreJob({ ...job, status: 'done', endedAt: Date.now(), safety: data.safety_copy });
+    toast.success('تم استعادة قاعدة البيانات بنجاح ✓');
+  } catch (err) {
+    setRestoreJob({ ...job, status: 'error', endedAt: Date.now(), error: err.message });
+    toast.error(`فشل الاستعادة: ${err.message}`);
+  }
+}
+
 export default function SettingsPage() {
   const { user, isAdmin } = useAuth();
   const { pathname } = useLocation();
@@ -30,6 +54,17 @@ export default function SettingsPage() {
   const [editingType, setEditingType] = useState(null);
   const [newCatName, setNewCatName] = useState('');
   const [newTypeName, setNewTypeName] = useState('');
+  const [restore, setRestore] = useState(restoreJob);
+  const [, tick] = useState(0);
+  useEffect(() => { restoreListeners.add(setRestore); setRestore(restoreJob); return () => { restoreListeners.delete(setRestore); }; }, []);
+  // a running clock while it works, and a warning if the page is about to be closed meanwhile
+  useEffect(() => {
+    if (restore?.status !== 'running') return undefined;
+    const id = setInterval(() => tick(n => n + 1), 1000);
+    const warn = (e) => { e.preventDefault(); e.returnValue = ''; };
+    window.addEventListener('beforeunload', warn);
+    return () => { clearInterval(id); window.removeEventListener('beforeunload', warn); };
+  }, [restore?.status]);
 
   const loadLookups = async () => {
     const [cats, tps] = await Promise.all([api.get('/categories'), api.get('/item-types')]);
@@ -336,6 +371,34 @@ export default function SettingsPage() {
 
             <div className="border-t pt-5 space-y-3">
               <h3 className="font-bold text-gray-700">استعادة من نسخة SQL</h3>
+              {restore?.status === 'running' && (
+                <div className="rounded-lg border border-blue-300 bg-blue-50 p-4 text-blue-900 space-y-1">
+                  <div className="font-bold">جاري استعادة قاعدة البيانات... {clock(Date.now() - restore.startedAt)}</div>
+                  <div className="text-sm">الملف: <span dir="ltr" className="font-mono">{restore.file}</span> — بدأت الساعة {new Date(restore.startedAt).toLocaleTimeString('ar-EG')}</div>
+                  <div className="text-sm">الملفات الكبيرة بتاخد عشرات الدقايق. متقفلش الصفحة ولا البرنامج، وماتشغّلش فحص سلامة الحسابات إلا بعد ما تظهر رسالة «تمت الاستعادة».</div>
+                </div>
+              )}
+              {restore?.status === 'done' && (
+                <div className="rounded-lg border border-green-300 bg-green-50 p-4 text-green-900 space-y-2">
+                  <div className="font-bold">✓ تمت الاستعادة بنجاح</div>
+                  <div className="text-sm">
+                    الملف: <span dir="ltr" className="font-mono">{restore.file}</span> — انتهت الساعة {new Date(restore.endedAt).toLocaleTimeString('ar-EG')} (استغرقت {clock(restore.endedAt - restore.startedAt)}).
+                    {restore.safety && <> نسخة أمان من البيانات اللي كانت قبلها: <span dir="ltr" className="font-mono">{restore.safety}</span></>}
+                  </div>
+                  <div className="text-sm">اعمل تحديث للصفحة (F5) عشان الشاشات تقرا البيانات الجديدة.</div>
+                  <div className="flex gap-2">
+                    <button type="button" className="erp-btn erp-btn-primary" onClick={() => window.location.reload()}>تحديث الصفحة الآن</button>
+                    <button type="button" className="erp-btn erp-btn-outline" onClick={() => setRestoreJob(null)}>إغلاق</button>
+                  </div>
+                </div>
+              )}
+              {restore?.status === 'error' && (
+                <div className="rounded-lg border border-red-300 bg-red-50 p-4 text-red-900 space-y-2">
+                  <div className="font-bold">✗ فشلت الاستعادة</div>
+                  <div className="text-sm">الملف: <span dir="ltr" className="font-mono">{restore.file}</span> — {restore.error}</div>
+                  <button type="button" className="erp-btn erp-btn-outline" onClick={() => setRestoreJob(null)}>إغلاق</button>
+                </div>
+              )}
               <div className="bg-red-50 border border-red-200 rounded-lg p-3 text-sm text-red-800">
                 <strong>تحذير:</strong> الاستعادة ستحذف وتستبدل جميع البيانات الحالية بالبيانات الموجودة في ملف الـ SQL.
               </div>
@@ -347,30 +410,13 @@ export default function SettingsPage() {
                     type="file"
                     accept=".sql"
                     className="hidden"
-                    onChange={async (e) => {
+                    disabled={restore?.status === 'running'}
+                    onChange={(e) => {
                       const file = e.target.files[0];
-                      if (!file) return;
-                      if (!window.confirm(`هل أنت متأكد من استعادة قاعدة البيانات من الملف:\n${file.name}\n\nسيتم حذف كل البيانات الحالية!`)) {
-                        e.target.value = '';
-                        return;
-                      }
-                      try {
-                        toast.info('جاري استعادة قاعدة البيانات...');
-                        const token = sessionGet('token');
-                        const formData = new FormData();
-                        formData.append('file', file);
-                        const res = await fetch('/api/backup/restore', {
-                          method: 'POST',
-                          headers: { Authorization: `Bearer ${token}` },
-                          body: formData,
-                        });
-                        const data = await res.json();
-                        if (!res.ok) throw new Error(data.error);
-                        toast.success('تم استعادة قاعدة البيانات بنجاح ✓');
-                      } catch (err) {
-                        toast.error(`فشل الاستعادة: ${err.message}`);
-                      }
                       e.target.value = '';
+                      if (!file || restore?.status === 'running') return;
+                      if (!window.confirm(`هل أنت متأكد من استعادة قاعدة البيانات من الملف:\n${file.name}\n\nسيتم حذف كل البيانات الحالية!`)) return;
+                      startRestore(file);
                     }}
                   />
                 </label>
