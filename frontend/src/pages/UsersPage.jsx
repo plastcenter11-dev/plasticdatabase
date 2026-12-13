@@ -23,8 +23,27 @@ const allPermissions = [
   { key: 'employees', label: 'الموظفين' },
   { key: 'financial_years', label: 'السنوات المالية والأرصدة الافتتاحية' },
   { key: 'reports', label: 'التقارير' },
-  { key: 'settings', label: 'الإعدادات' },
+  // management tools that used to be the admin's alone. Users, wipe-all-data, backup/restore and closing a financial
+  // year stay admin-only: restoring or reading a backup is a way to become admin.
+  { key: 'options', label: 'الخيارات وبيانات المنشأة (إعدادات)' },
+  { key: 'record_protection', label: 'حماية السجلات وإلغاء الحماية' },
+  { key: 'audit_log', label: 'سجل العمليات (عرض فقط)' },
+  { key: 'integrity', label: 'فحص سلامة الحسابات (عرض فقط)' },
 ];
+
+// what an admin account has beyond the screens' permissions. All on by default; each can be taken away from one
+// admin account (kept in its permissions as admin_deny). A restricted admin cannot give an account more than they have.
+const ADMIN_POWERS = [
+  { key: 'users', label: 'حقوق المستخدمين (إضافة وتعديل وحذف الحسابات وتحديد صلاحياتهم)' },
+  { key: 'wipe', label: 'مسح كل البيانات' },
+  { key: 'backup', label: 'النسخة الاحتياطية (تشغيل وتنزيل واستعادة وتغيير مجلد النسخة الإضافية)' },
+  { key: 'year_close', label: 'إقفال السنة المالية وإعادة فتحها' },
+  { key: 'year_edit_closed', label: 'تعديل سنة مالية مقفولة' },
+  { key: 'year_view_closed', label: 'رؤية حركات السنوات المقفولة' },
+];
+
+// the columns that mean something for a section (the others are not shown); a section not listed has all four
+const ONLY = { options: ['view', 'edit'], record_protection: ['view', 'edit'], audit_log: ['view'], integrity: ['view'] };
 
 // the sections that have the extra "correct a posted document" permission (its date and prices)
 // (the extra column of the table) the invoices can have a posted document corrected; the financial years can be
@@ -38,7 +57,7 @@ const SPECIAL = {
 const emptyForm ={ username: '', password: '', role: 'user', is_active: true, permissions: {} };
 
 export default function UsersPage() {
-  const { user: me } = useAuth();
+  const { user: me, hasPower } = useAuth();
   const [users, setUsers] = useState([]);
   const [showModal, setShowModal] = useState(false);
   const [editing, setEditing] = useState(null);
@@ -58,6 +77,15 @@ export default function UsersPage() {
     if (perms[key].length === 0) delete perms[key];
     setForm({ ...form, permissions: perms });
   };
+
+  const denied = form.permissions?.admin_deny || [];
+  const togglePower = (key) => {
+    const next = denied.includes(key) ? denied.filter(k => k !== key) : [...denied, key];
+    setForm({ ...form, permissions: next.length ? { admin_deny: next } : {} });
+  };
+  const editingSelf = !!editing && editing.id === me?.id;
+  // a restricted admin cannot give a power they do not have
+  const lackedByMe = (key) => !hasPower(key);
 
   // an empty screen for a new record (the "new" button, and again after each new record is saved)
   const openFresh = () => { setEditing(null); setForm(emptyForm); setShowModal(true); };
@@ -99,7 +127,7 @@ export default function UsersPage() {
                 <td className="font-medium">{u.username}</td>
                 <td>{u.role === 'admin' ? <span className="badge badge-red">مسؤول</span> : <span className="badge badge-blue">مستخدم</span>}</td>
                 <td className="text-sm text-gray-500">
-                  {u.role === 'admin' ? 'كل الصلاحيات' : !u.permissions || Object.keys(u.permissions).length === 0 ? 'بدون صلاحيات' :
+                  {u.role === 'admin' ? ((u.permissions?.admin_deny || []).length ? 'كل الصلاحيات ما عدا: ' + u.permissions.admin_deny.map(k => ADMIN_POWERS.find(p => p.key === k)?.label.split(' (')[0] || k).join('، ') : 'كل الصلاحيات') : !u.permissions || Object.keys(u.permissions).length === 0 ? 'بدون صلاحيات' :
                     Object.entries(u.permissions).map(([k, v]) => {
                       const perm = allPermissions.find(p => p.key === k);
                       return <span key={k} className="badge badge-gray ml-1 mb-1">{perm?.label}: {Array.isArray(v) ? v.join('/') : v}</span>;
@@ -128,6 +156,21 @@ export default function UsersPage() {
               <div><label className="form-label">الدور</label><select className="erp-input" value={form.role} onChange={e => setForm({ ...form, role: e.target.value })}><option value="admin">مسؤول</option><option value="user">مستخدم</option></select></div>
             </div>
 
+            {form.role === 'admin' && (
+              <div>
+                <label className="form-label">صلاحيات المسؤول الإضافية <span className="text-xs text-gray-500 font-normal">(شيل العلامة من اللي عايز تمنعه عن هذا المسؤول)</span></label>
+                <div className="border rounded-lg p-3 space-y-1.5">
+                  {ADMIN_POWERS.map(p => (
+                    <label key={p.key} className={`flex items-center gap-2 text-sm ${editingSelf || lackedByMe(p.key) ? 'opacity-60' : ''}`}>
+                      <input type="checkbox" checked={!denied.includes(p.key)} disabled={editingSelf || lackedByMe(p.key)} onChange={() => togglePower(p.key)} />
+                      {p.label}
+                    </label>
+                  ))}
+                  <p className="text-xs text-gray-500 pt-1">باقي صلاحيات المسؤول (كل الشاشات، سجل العمليات، الخيارات، حماية السجلات، فحص السلامة، اعتماد الفواتير) بتفضل له كلها.{editingSelf ? ' مش ممكن تغيّر صلاحياتك الإدارية من حسابك.' : ''}</p>
+                </div>
+              </div>
+            )}
+
             {form.role === 'user' && (
               <div>
                 <label className="form-label">الصلاحيات</label>
@@ -140,7 +183,9 @@ export default function UsersPage() {
                           <td className="py-2 font-medium">{p.label}</td>
                           {['view', 'create', 'edit', 'delete'].map(action => (
                             <td key={action} className="text-center py-2">
-                              <input type="checkbox" checked={form.permissions[p.key]?.includes(action) || false} onChange={() => togglePerm(p.key, action)} />
+                              {(ONLY[p.key] || ['view', 'create', 'edit', 'delete']).includes(action)
+                                ? <input type="checkbox" checked={form.permissions[p.key]?.includes(action) || false} onChange={() => togglePerm(p.key, action)} />
+                                : <span className="text-gray-300">—</span>}
                             </td>
                           ))}
                           <td className="text-center py-2">

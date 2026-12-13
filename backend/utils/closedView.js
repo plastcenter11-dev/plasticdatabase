@@ -24,7 +24,7 @@ const ymd = (v) => {
 };
 const addDays = (s, n) => { const [y, m, d] = s.split('-').map(Number); return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10); };
 
-const canViewClosed = (user) => user?.role === 'admin'
+const canViewClosed = (user) => (user?.role === 'admin' && !(Array.isArray(user.permissions?.admin_deny) && user.permissions.admin_deny.includes('year_view_closed')))
   || (Array.isArray(user?.permissions?.financial_years) && user.permissions.financial_years.includes('view_closed'));
 
 async function closedRanges() {

@@ -70,6 +70,12 @@ function AdminRoute({ children }) {
   return isAdmin() ? children : <Navigate to="/" />;
 }
 
+// the admin powers that can be taken away from one admin account (users, wipe, backup)
+function PowerRoute({ power, children }) {
+  const { hasPower } = useAuth();
+  return hasPower(power) ? children : <Navigate to="/" />;
+}
+
 function ModuleRoute({ module, children }) {
   const { can } = useAuth();
   return can(module, 'view') ? children : <Navigate to="/" />;
@@ -145,16 +151,16 @@ function AppRoutes() {
         <Route path="reports/reorder" element={<ModuleRoute module="stock"><ReorderReportPage /></ModuleRoute>} />
 
         {/* الإعدادات — كل شيء إداري ما عدا تغيير كلمة المرور للأدمن فقط */}
-        <Route path="settings/options" element={<AdminRoute><SettingsPage /></AdminRoute>} />
-        <Route path="users" element={<AdminRoute><UsersPage /></AdminRoute>} />
-        <Route path="settings/integrity" element={<AdminRoute><IntegrityPage /></AdminRoute>} />
-        <Route path="settings/wipe-data" element={<AdminRoute><WipeDataPage /></AdminRoute>} />
-        <Route path="settings/record-protection" element={<AdminRoute><SettingsPage /></AdminRoute>} />
+        <Route path="settings/options" element={<ModuleRoute module="options"><SettingsPage /></ModuleRoute>} />
+        <Route path="users" element={<PowerRoute power="users"><UsersPage /></PowerRoute>} />
+        <Route path="settings/integrity" element={<ModuleRoute module="integrity"><IntegrityPage /></ModuleRoute>} />
+        <Route path="settings/wipe-data" element={<PowerRoute power="wipe"><WipeDataPage /></PowerRoute>} />
+        <Route path="settings/record-protection" element={<ModuleRoute module="record_protection"><SettingsPage /></ModuleRoute>} />
         <Route path="settings/change-password" element={<SettingsPage />} />
-        <Route path="settings/unlock-records" element={<AdminRoute><SettingsPage /></AdminRoute>} />
-        <Route path="settings/backup" element={<AdminRoute><SettingsPage /></AdminRoute>} />
-        <Route path="settings/company" element={<AdminRoute><SettingsPage /></AdminRoute>} />
-        <Route path="settings/audit-log" element={<AdminRoute><AuditLogPage /></AdminRoute>} />
+        <Route path="settings/unlock-records" element={<ModuleRoute module="record_protection"><SettingsPage /></ModuleRoute>} />
+        <Route path="settings/backup" element={<PowerRoute power="backup"><SettingsPage /></PowerRoute>} />
+        <Route path="settings/company" element={<ModuleRoute module="options"><SettingsPage /></ModuleRoute>} />
+        <Route path="settings/audit-log" element={<ModuleRoute module="audit_log"><AuditLogPage /></ModuleRoute>} />
         <Route path="financial-years" element={<ModuleRoute module="financial_years"><FinancialYearsPage /></ModuleRoute>} />
         <Route path="settings" element={<AdminRoute><SettingsPage /></AdminRoute>} />
         <Route path="*" element={<NotFoundPage />} />

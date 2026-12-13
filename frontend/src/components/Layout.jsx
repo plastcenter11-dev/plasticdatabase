@@ -85,16 +85,16 @@ const menuGroups = [
   {
     label: 'الإعدادات', icon: MdSettings,
     items: [
-      { path: '/settings/options', label: 'خيارات', icon: MdSettings, adminOnly: true },
-      { path: '/users', label: 'حقوق المستخدمين', icon: MdPeople, adminOnly: true },
-      { path: '/settings/record-protection', label: 'حماية السجلات', icon: MdSettings, adminOnly: true },
+      { path: '/settings/options', label: 'خيارات', icon: MdSettings, module: 'options' },
+      { path: '/users', label: 'حقوق المستخدمين', icon: MdPeople, power: 'users' },
+      { path: '/settings/record-protection', label: 'حماية السجلات', icon: MdSettings, module: 'record_protection' },
       { path: '/settings/change-password', label: 'تغيير كلمة المرور', icon: MdSettings },
-      { path: '/settings/unlock-records', label: 'إلغاء حماية السجلات', icon: MdSettings, adminOnly: true },
-      { path: '/settings/backup', label: 'النسخة الاحتياطية', icon: MdSettings, adminOnly: true },
-      { path: '/settings/integrity', label: 'فحص سلامة الحسابات', icon: MdFactCheck, adminOnly: true },
-      { path: '/settings/wipe-data', label: 'مسح كل البيانات', icon: MdDeleteForever, adminOnly: true },
-      { path: '/settings/company', label: 'بيانات المنشأة', icon: MdSettings, adminOnly: true },
-      { path: '/settings/audit-log', label: 'سجل العمليات', icon: MdHistory, adminOnly: true },
+      { path: '/settings/unlock-records', label: 'إلغاء حماية السجلات', icon: MdSettings, module: 'record_protection' },
+      { path: '/settings/backup', label: 'النسخة الاحتياطية', icon: MdSettings, power: 'backup' },
+      { path: '/settings/integrity', label: 'فحص سلامة الحسابات', icon: MdFactCheck, module: 'integrity' },
+      { path: '/settings/wipe-data', label: 'مسح كل البيانات', icon: MdDeleteForever, power: 'wipe' },
+      { path: '/settings/company', label: 'بيانات المنشأة', icon: MdSettings, module: 'options' },
+      { path: '/settings/audit-log', label: 'سجل العمليات', icon: MdHistory, module: 'audit_log' },
       { path: '/financial-years', label: 'السنوات المالية', icon: MdCalendarMonth, module: 'financial_years' },
     ]
   },
@@ -155,12 +155,13 @@ export default function Layout() {
   const [openMenu, setOpenMenu] = useState(null);
   // the shortcuts panel is always shown on wide screens; on a phone it is opened from a button
   const [showShortcuts, setShowShortcuts] = useState(false);
-  const { user, logout, isAdmin, can } = useAuth();
+  const { user, logout, isAdmin, hasPower, can } = useAuth();
   const navigate = useNavigate();
 
   const handleLogout = () => { logout(); navigate('/login'); };
 
   const itemVisible = (item) => {
+    if (item.power) return hasPower(item.power);
     if (item.adminOnly) return isAdmin();
     if (!item.module) return true;
     return can(item.module, 'view');

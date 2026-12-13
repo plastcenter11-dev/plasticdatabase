@@ -20,6 +20,8 @@ export function AuthProvider({ children }) {
   };
 
   const isAdmin = () => user?.role === 'admin';
+  // an admin account can have some powers taken away (users, wipe, backup, closing years...): see UsersPage
+  const hasPower = (power) => user?.role === 'admin' && !(Array.isArray(user.permissions?.admin_deny) && user.permissions.admin_deny.includes(power));
 
   const ALWAYS_VIEWABLE_MODULES = new Set(['items', 'customers', 'suppliers', 'warehouses']);
 
@@ -31,7 +33,7 @@ export function AuthProvider({ children }) {
   };
 
   return (
-    <AuthContext.Provider value={{ user, login, logout, isAdmin, can }}>
+    <AuthContext.Provider value={{ user, login, logout, isAdmin, hasPower, can }}>
       {children}
     </AuthContext.Provider>
   );

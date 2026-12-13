@@ -6,7 +6,7 @@ const express = require('express');
 const cors = require('cors');
 const path = require('path');
 const fs = require('fs');
-const { auth, adminOnly, requireModule, requireModuleByPath } = require('./middleware/auth');
+const { auth, adminPower, requireModule, requireView, requireModuleByPath } = require('./middleware/auth');
 const { securityHeaders, corsOptions } = require('./middleware/security');
 const { isConnectionError, DB_UNAVAILABLE } = require('./utils/errors');
 require('./utils/asyncRoutes');   // a route that fails outside its own error handling still answers
@@ -23,9 +23,9 @@ app.use(express.json({ limit: '2mb' }));
 // Routes
 app.use('/api/auth', require('./routes/auth'));
 app.use('/api/options', auth, require('./routes/options'));
-app.use('/api/audit-logs', auth, adminOnly, require('./routes/audit'));
-app.use('/api/integrity', auth, adminOnly, require('./routes/integrity'));
-app.use('/api/wipe', auth, adminOnly, require('./routes/wipe'));
+app.use('/api/audit-logs', auth, requireView('audit_log'), require('./routes/audit'));
+app.use('/api/integrity', auth, requireView('integrity'), require('./routes/integrity'));
+app.use('/api/wipe', auth, adminPower('wipe'), require('./routes/wipe'));
 app.use('/api/items', auth, requireModule('items'), require('./routes/items'));
 app.use('/api/parties', auth, requireModule('customers'), requireModule('suppliers'), require('./routes/parties'));
 app.use('/api/warehouses', auth, requireModule('warehouses'), require('./routes/warehouses'));
@@ -50,7 +50,7 @@ app.use('/api', auth, requireModuleByPath([
   [/^\/employees/, 'employees'],
   [/^\/financial-years/, 'financial_years'],
   [/^\/opening-balances/, 'financial_years'],
-  [/^\/settings/, 'settings'],
+  // /settings checks its own permissions (the options, company details and record protection are separate ones)
   [/^\/categories/, 'items'],
   [/^\/item-types/, 'items'],
   [/^\/backup/, 'settings'],

@@ -37,10 +37,14 @@ async function startRestore(file) {
 }
 
 export default function SettingsPage() {
-  const { user, isAdmin } = useAuth();
+  const { user, isAdmin, hasPower, can } = useAuth();
   const { pathname } = useLocation();
   const tabFromPath = TAB_BY_PATH[pathname.split('/')[2]];
-  const allowedTab = (key) => key && (isAdmin() || key === 'password') ? key : null;
+  // which tabs this user may open: the admin all of them; others the password tab plus the ones they were given a permission for
+  const tabAllowed = (key) => key === 'backup' ? hasPower('backup') : isAdmin() || key === 'password'
+    || ((key === 'company' || key === 'options') && can('options', 'view'))
+    || ((key === 'protection' || key === 'unlock') && can('record_protection', 'view'));
+  const allowedTab = (key) => key && tabAllowed(key) ? key : null;
   const [activeTab, setActiveTab] = useState(allowedTab(tabFromPath) || (isAdmin() ? 'company' : 'password'));
   useEffect(() => { const t = allowedTab(tabFromPath); if (t) setActiveTab(t); }, [pathname]);
   const [company, setCompany] = useState({ company_name: '', company_address: '', company_phone: '', company_tax_no: '', company_activity: '', company_commercial_reg: '', company_tax_card: '', company_vat_no: '' });
@@ -158,8 +162,8 @@ export default function SettingsPage() {
     { key: 'unlock', label: 'إلغاء حماية', icon: MdLockOpen },
     { key: 'backup', label: 'النسخة الاحتياطية', icon: MdBackup },
   ];
-  // Every settings tab except "change password" is admin-only.
-  const tabs = isAdmin() ? allTabs : allTabs.filter(t => t.key === 'password');
+  // the backup and the sections/types tabs stay the admin's; the rest depend on the permissions given
+  const tabs = allTabs.filter(t => tabAllowed(t.key) && (isAdmin() || t.key !== 'lookups'));
 
   return (
     <div className="space-y-4">

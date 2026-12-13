@@ -40,6 +40,22 @@ function adminOnly(req, res, next) {
   next();
 }
 
+// What only an admin account can do, one by one. A full admin has all of them; an admin account can be given
+// fewer: its permissions then hold { admin_deny: [...] } with the powers taken away. (Everything else an admin
+// does - all the screens, the audit log, the options... - is not in this list.)
+const ADMIN_POWERS = ['users', 'wipe', 'backup', 'year_close', 'year_edit_closed', 'year_view_closed'];
+function hasAdminPower(user, power) {
+  if (user?.role !== 'admin') return false;
+  const deny = user.permissions?.admin_deny;
+  return !(Array.isArray(deny) && deny.includes(power));
+}
+function adminPower(power) {
+  return (req, res, next) => {
+    if (hasAdminPower(req.user, power)) return next();
+    res.status(403).json({ error: 'مسموح للمديرين فقط' });
+  };
+}
+
 function actionForRequest(req) {
   if (req.method === 'GET') return 'view';
   if (req.method === 'DELETE') return 'delete';
@@ -76,6 +92,15 @@ function requireModule(moduleName) {
   };
 }
 
+// Read-only tools (the audit log, the integrity check): the whole router needs the module's "view" permission,
+// whatever the method (the integrity check is a POST-free GET, but nothing here may ever write).
+function requireView(moduleName) {
+  return (req, res, next) => {
+    if (hasPermission(req.user, moduleName, 'view')) return next();
+    res.status(403).json({ error: 'ليس لديك صلاحية لتنفيذ هذا الإجراء' });
+  };
+}
+
 // For routers that mix multiple resources (e.g. finance.js, settings.js):
 // pathModuleMap is an array of [RegExp, moduleName] tested against req.path.
 // Unmatched paths pass through (e.g. admin-only routes that check permissions themselves).
@@ -88,4 +113,4 @@ function requireModuleByPath(pathModuleMap) {
   };
 }
 
-module.exports = { auth, adminOnly, requireModule, requireModuleByPath };
+module.exports = { auth, adminOnly, adminPower, hasAdminPower, ADMIN_POWERS, requireModule, requireView, requireModuleByPath, hasPermission };

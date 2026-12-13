@@ -16,12 +16,12 @@ const { User, Employee, FinancialYear, OpeningBalance, Settings, Customer, Suppl
   CashReceipt, CashPayment, Check, Expense, OtherIncome,
   StockMovement, WarehouseTransfer, WarehouseTransferItem, ItemAssembly, ItemAssemblyComponent,
 } = require('../models');
-const { adminOnly } = require('../middleware/auth');
+const { adminPower, hasAdminPower, ADMIN_POWERS, hasPermission } = require('../middleware/auth');
 const { clean } = require('../utils/clean');
 const { openingBalanceError } = require('../utils/openingBalanceLock');
 
 // Users (admin only — user accounts and permissions must not be viewable/editable by non-admins)
-router.get('/users', adminOnly, async (req, res) => {
+router.get('/users', adminPower('users'), async (req, res) => {
   try { res.json(await User.findAll({ attributes: { exclude: ['password'] }, order: [['id', 'ASC']] })); }
   catch (err) { res.status(errorStatus(err)).json({ error: describeError(err) }); }
 });
@@ -31,10 +31,28 @@ const USER_FIELDS = ['username', 'password', 'role', 'permissions', 'is_active']
 const pickUser = (body) => Object.fromEntries(USER_FIELDS.filter(k => body && body[k] !== undefined).map(k => [k, body[k]]));
 const { MIN_PASSWORD } = require('./auth');
 
-router.post('/users', adminOnly, async (req, res) => {
+// An admin account's permissions hold only { admin_deny: [powers taken away] }; any other account has none of that.
+const cleanPerms = (role, perms) => {
+  const p = perms && typeof perms === 'object' && !Array.isArray(perms) ? { ...perms } : {};
+  if (role === 'admin') {
+    const deny = Array.isArray(p.admin_deny) ? [...new Set(p.admin_deny.filter(x => ADMIN_POWERS.includes(x)))] : [];
+    return deny.length ? { admin_deny: deny } : {};
+  }
+  delete p.admin_deny;
+  return p;
+};
+const denyOf = (u) => (u?.role === 'admin' && Array.isArray(u.permissions?.admin_deny) ? u.permissions.admin_deny : []);
+// the account can run the users screen (an "owner"): the system must always keep one that is active
+const isOwner = (u) => !!u && u.is_active !== false && u.role === 'admin' && !denyOf(u).includes('users');
+// An admin manages only accounts with no more power than their own: everything they lack, the other lacks too.
+const outranked = (actor, target) => target?.role === 'admin' && denyOf(actor).some(p => !denyOf(target).includes(p));
+router.post('/users', adminPower('users'), async (req, res) => {
   try {
     const data = pickUser(req.body);
     if (typeof data.password !== 'string' || data.password.length < MIN_PASSWORD) return res.status(400).json({ error: `كلمة المرور لازم تكون ${MIN_PASSWORD} حروف على الأقل` });
+    data.permissions = cleanPerms(data.role || 'user', data.permissions);
+    // nobody can create an account with more power than their own
+    if (outranked(req.user, { role: data.role, permissions: data.permissions })) return res.status(403).json({ error: 'لا يمكنك إنشاء حساب بصلاحيات أكبر من صلاحياتك' });
     data.password = await bcrypt.hash(data.password, 10);
     const user = await User.create(data);
     const { password, ...safe } = user.toJSON();
@@ -42,7 +60,7 @@ router.post('/users', adminOnly, async (req, res) => {
   } catch (err) { res.status(errorStatus(err)).json({ error: describeError(err) }); }
 });
 
-router.put('/users/:id', adminOnly, async (req, res) => {
+router.put('/users/:id', adminPower('users'), async (req, res) => {
   try {
     const user = await User.findByPk(req.params.id);
     if (!user) return res.status(404).json({ error: 'غير موجود' });
@@ -50,6 +68,19 @@ router.put('/users/:id', adminOnly, async (req, res) => {
     // an admin cannot lock themselves out by switching their own account off or demoting it
     if (user.id === req.user.id && (data.is_active === false || (data.role && data.role !== 'admin'))) {
       return res.status(400).json({ error: 'لا يمكنك إيقاف حسابك أو تغيير صلاحيته' });
+    }
+    const after = { ...user.toJSON(), ...data, permissions: cleanPerms(data.role || user.role, data.permissions !== undefined ? data.permissions : user.permissions) };
+    if (data.permissions !== undefined || data.role) data.permissions = after.permissions;
+    if (user.id === req.user.id) {
+      // one's own powers are not changed from one's own account
+      if (JSON.stringify([...denyOf(after)].sort()) !== JSON.stringify([...denyOf(user)].sort())) return res.status(400).json({ error: 'لا يمكنك تغيير صلاحيات حسابك الإدارية' });
+    } else if (outranked(req.user, user) || outranked(req.user, after)) {
+      return res.status(403).json({ error: 'هذا الحساب بصلاحيات أكبر من صلاحياتك' });
+    }
+    // the system keeps at least one active admin who can manage users
+    if (isOwner(user) && !isOwner(after)) {
+      const others = (await User.findAll()).filter(u => u.id !== user.id && isOwner(u.toJSON()));
+      if (!others.length) return res.status(400).json({ error: 'لازم يفضل مسؤول واحد على الأقل بصلاحية إدارة المستخدمين' });
     }
     if (data.password) {
       if (typeof data.password !== 'string' || data.password.length < MIN_PASSWORD) return res.status(400).json({ error: `كلمة المرور لازم تكون ${MIN_PASSWORD} حروف على الأقل` });
@@ -62,11 +93,15 @@ router.put('/users/:id', adminOnly, async (req, res) => {
   } catch (err) { res.status(errorStatus(err)).json({ error: describeError(err) }); }
 });
 
-router.delete('/users/:id', adminOnly, async (req, res) => {
+router.delete('/users/:id', adminPower('users'), async (req, res) => {
   try {
     const user = await User.findByPk(req.params.id);
     if (!user) return res.status(404).json({ error: 'غير موجود' });
     if (user.id === req.user.id) return res.status(400).json({ error: 'لا يمكنك حذف حسابك' });
+    if (outranked(req.user, user)) return res.status(403).json({ error: 'هذا الحساب بصلاحيات أكبر من صلاحياتك' });
+    if (isOwner(user) && !(await User.findAll()).some(u => u.id !== user.id && isOwner(u.toJSON()))) {
+      return res.status(400).json({ error: 'لازم يفضل مسؤول واحد على الأقل بصلاحية إدارة المستخدمين' });
+    }
     await user.destroy();
     res.json({ message: 'تم الحذف' });
   } catch (err) { res.status(errorStatus(err)).json({ error: describeError(err) }); }
@@ -123,7 +158,7 @@ router.put('/financial-years/:id', async (req, res) => {
     if (!y) return res.status(404).json({ error: 'غير موجود' });
     // a closed year (its dates are the limits of the lock) is changed by the admin only, and the body can
     // never close, open or activate a year: those have their own routes
-    if (y.is_closed && req.user?.role !== 'admin') return res.status(403).json({ error: 'السنة مقفولة: التعديل عليها للمسؤول فقط' });
+    if (y.is_closed && !hasAdminPower(req.user, 'year_edit_closed')) return res.status(403).json({ error: 'السنة مقفولة: التعديل عليها للمسؤول فقط' });
     await y.update(clean(FinancialYear, req.body, ['is_closed', 'is_active']));
     res.json(y);
   } catch (err) { res.status(errorStatus(err)).json({ error: describeError(err) }); }
@@ -142,7 +177,7 @@ router.post('/financial-years/:id/activate', async (req, res) => {
   } catch (err) { res.status(errorStatus(err)).json({ error: describeError(err) }); }
 });
 
-router.post('/financial-years/:id/close', adminOnly, async (req, res) => {
+router.post('/financial-years/:id/close', adminPower('year_close'), async (req, res) => {
   try {
     const { next_year_id } = req.body;
     const current = await FinancialYear.findByPk(req.params.id);
@@ -171,7 +206,7 @@ router.post('/financial-years/:id/close', adminOnly, async (req, res) => {
   } catch (err) { res.status(errorStatus(err)).json({ error: describeError(err) }); }
 });
 
-router.post('/financial-years/:id/reopen', adminOnly, async (req, res) => {
+router.post('/financial-years/:id/reopen', adminPower('year_close'), async (req, res) => {
   try {
     const y = await FinancialYear.findByPk(req.params.id);
     if (!y) return res.status(404).json({ error: 'غير موجود' });
@@ -219,18 +254,37 @@ router.delete('/opening-balances/:id', async (req, res) => {
 });
 
 // Settings
+// Who may touch which setting. The admin: everything. Others: only what they were given a permission for -
+// «options» (the switches and the company details printed on documents) and «record_protection» (the date up to
+// which documents are locked). Every other key (e.g. the backup copy folder) is the admin's alone.
+const settingModule = (key) => (key === 'protect_until' ? 'record_protection' : /^(opt_|company_)/.test(key) ? 'options' : null);
+const mayAccess = (user, key, action) => {
+  if (user?.role === 'admin') return true;
+  const mod = settingModule(key);
+  return !!mod && hasPermission(user, mod, action);
+};
+
 router.get('/settings', async (req, res) => {
   try {
+    const admin = req.user?.role === 'admin';
+    // the old, never-used "settings" permission keeps meaning "may look at the options"
+    const legacy = hasPermission(req.user, 'settings', 'view');
     const settings = await Settings.findAll();
     const obj = {};
-    settings.forEach(s => { obj[s.key] = s.value; });
+    settings.forEach(s => { if (admin || (legacy && settingModule(s.key)) || mayAccess(req.user, s.key, 'view')) obj[s.key] = s.value; });
+    if (!admin && !Object.keys(obj).length && !legacy && !hasPermission(req.user, 'options', 'view') && !hasPermission(req.user, 'record_protection', 'view')) {
+      return res.status(403).json({ error: 'ليس لديك صلاحية لتنفيذ هذا الإجراء' });
+    }
     res.json(obj);
   } catch (err) { res.status(errorStatus(err)).json({ error: describeError(err) }); }
 });
 
-router.put('/settings', adminOnly, async (req, res) => {
+router.put('/settings', async (req, res) => {
   try {
-    for (const [key, value] of Object.entries(req.body)) {
+    const entries = Object.entries(req.body || {});
+    // all or nothing: one key the user may not change refuses the whole request (and an empty request is no request)
+    if ((req.user?.role !== 'admin' && !entries.length) || entries.some(([key]) => !mayAccess(req.user, key, 'edit'))) return res.status(403).json({ error: 'ليس لديك صلاحية لتنفيذ هذا الإجراء' });
+    for (const [key, value] of entries) {
       await Settings.upsert({ key, value });
     }
     res.json({ message: 'تم الحفظ' });
@@ -294,13 +348,13 @@ const backupCopy = require('../utils/backupCopy');
 const { backupStatus } = require('../utils/backupStatus');
 
 // is the daily backup working? (the dashboard shows a warning to the admin when it is not)
-router.get('/backup/status', adminOnly, (req, res) => {
+router.get('/backup/status', adminPower('backup'), (req, res) => {
   try { res.json(backupStatus(path.join(__dirname, '..', '..', 'database'))); }
   catch (err) { res.status(errorStatus(err)).json({ error: describeError(err) }); }
 });
 const readSetting = async (key) => (await Settings.findOne({ where: { key } }))?.value || '';
 
-router.get('/backup/copy', adminOnly, async (req, res) => {
+router.get('/backup/copy', adminPower('backup'), async (req, res) => {
   try {
     const saved = await readSetting(backupCopy.KEY_DIR);
     const fromEnv = (process.env.BACKUP_COPY_DIR || '').trim();
@@ -311,7 +365,7 @@ router.get('/backup/copy', adminOnly, async (req, res) => {
   } catch (err) { res.status(errorStatus(err)).json({ error: describeError(err) }); }
 });
 
-router.put('/backup/copy', adminOnly, async (req, res) => {
+router.put('/backup/copy', adminPower('backup'), async (req, res) => {
   try {
     const dir = String(req.body?.dir || '').trim();
     if (dir) {
@@ -324,13 +378,13 @@ router.put('/backup/copy', adminOnly, async (req, res) => {
 });
 
 // folders (never files) of a path for the folder picker; no path = the drives
-router.get('/backup/browse', adminOnly, (req, res) => {
+router.get('/backup/browse', adminPower('backup'), (req, res) => {
   try { res.json(backupCopy.browse(req.query.path)); }
   catch { res.status(400).json({ error: 'لا يمكن فتح هذا المكان' }); }
 });
 
 // take a backup now (same script as the daily job), including the second copy
-router.post('/backup/run', adminOnly, (req, res) => {
+router.post('/backup/run', adminPower('backup'), (req, res) => {
   const { spawn } = require('child_process');
   const child = spawn(process.execPath, [path.join(__dirname, '..', 'scripts', 'backup.js')], { cwd: path.join(__dirname, '..') });
   let output = '';
@@ -340,7 +394,7 @@ router.post('/backup/run', adminOnly, (req, res) => {
   child.on('close', code => res.json({ ok: code === 0, output: output.trim() }));
 });
 
-router.post('/backup/restore', adminOnly, upload.single('file'), async (req, res) => {
+router.post('/backup/restore', adminPower('backup'), upload.single('file'), async (req, res) => {
   if (!req.file) return res.status(400).json({ error: 'لم يتم رفع أي ملف' });
   try {
     const safety = await restoreDatabase(req.file.path);
@@ -353,7 +407,7 @@ router.post('/backup/restore', adminOnly, upload.single('file'), async (req, res
 });
 
 // Backup — SQL dump via mysqldump
-router.get('/backup/sql', adminOnly, async (req, res) => {
+router.get('/backup/sql', adminPower('backup'), async (req, res) => {
   const date = new Date().toISOString().split('T')[0];
   // made completely first: a dump that fails half way must never reach the user as a "downloaded backup"
   const file = path.join(os.tmpdir(), `pdb-download-${process.pid}-${Date.now()}.sql`);
@@ -368,7 +422,7 @@ router.get('/backup/sql', adminOnly, async (req, res) => {
 });
 
 // Backup — export all tables as JSON
-router.get('/backup', adminOnly, async (req, res) => {
+router.get('/backup', adminPower('backup'), async (req, res) => {
   try {
     const safe = m => m ? m.findAll() : Promise.resolve([]);
     const [
