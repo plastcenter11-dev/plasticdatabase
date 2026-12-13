@@ -93,12 +93,47 @@ describe('costing from purchases', () => {
     expect(await cost(B)).toBe(30.78);             // (3000 - 300 + 378) / 100
   });
 
-  test('PROBE an older-dated purchase posted later: which price wins?', async () => {
+  // the user's choice (2026-12-14): the cost is the price of the NEWEST purchase BY DATE (utils/purchaseCost.js)
+  test('RULE an older-dated purchase posted later does not replace the newer one\'s price', async () => {
     await buy([{ item: A, kg: 10, price: 50 }], {}, '2026-04-01');
     await buy([{ item: A, kg: 10, price: 5 }], {}, '2026-01-01');
-    const result = await cost(A);
-    probe('cost after posting an April purchase @50 then a January one @5', result);
-    expect(result).toBe(5);                        // the order of posting, not the date
+    expect(await cost(A)).toBe(50);                // April's price stays: January is older
+    expect(await kg(A)).toBe(20);                  // the stock still counts both
+    await buy([{ item: A, kg: 10, price: 70 }], {}, '2026-05-01');
+    expect(await cost(A)).toBe(70);                // a newer date does replace it
+  });
+
+  test('RULE two purchases on the same date: the one entered later wins', async () => {
+    await buy([{ item: A, kg: 10, price: 12 }], {}, '2026-04-01');
+    await buy([{ item: A, kg: 10, price: 15 }], {}, '2026-04-01');
+    expect(await cost(A)).toBe(15);
+  });
+
+  test('RULE the VAT stays inside the cost of the newest purchase', async () => {
+    await buy([{ item: A, kg: 100, price: 10 }], { tax_rate: 14 }, '2026-04-01');
+    await buy([{ item: A, kg: 100, price: 99 }], { tax_rate: 14 }, '2026-02-01');
+    expect(await cost(A)).toBe(11.4);              // 10 + 14%, from April (February is older)
+  });
+
+  test('RULE correcting a posted purchase\'s date or price moves the cost to the newest purchase', async () => {
+    const april = await buy([{ item: A, kg: 10, price: 40 }], {}, '2026-04-01');
+    const jan = await buy([{ item: A, kg: 10, price: 8 }], {}, '2026-01-01');
+    expect(await cost(A)).toBe(40);
+    // January's invoice moved to June: it is now the newest, its price becomes the cost
+    let r = await post(`/api/purchase-invoices/${jan.id}/correct`, { date: '2026-06-01' });
+    expect(r.status).toBe(200);
+    expect(await cost(A)).toBe(8);
+    // the price of the newest one corrected: the cost follows
+    const janLine = (await models.PurchaseInvoiceItem.findOne({ where: { invoice_id: jan.id } })).id;
+    r = await post(`/api/purchase-invoices/${jan.id}/correct`, { items: [{ id: janLine, price: 9 }] });
+    expect(r.status).toBe(200);
+    expect(await cost(A)).toBe(9);
+    // correcting the OLDER one's price does not touch the cost
+    const aprLine = (await models.PurchaseInvoiceItem.findOne({ where: { invoice_id: april.id } })).id;
+    r = await post(`/api/purchase-invoices/${april.id}/correct`, { items: [{ id: aprLine, price: 45 }] });
+    expect(r.status).toBe(200);
+    expect(await cost(A)).toBe(9);
+    expect(await clean()).toEqual([]);
   });
 
   test('PROBE a purchase return: stock and supplier balance move, the cost does not', async () => {

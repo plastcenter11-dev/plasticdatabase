@@ -12,6 +12,7 @@ const { nextNumber, isDraftNumber, draftPlaceholder, draftNumberFor } = require(
 const { lockStock, lockMany } = require('../utils/stockOps');
 const { bump } = require('../utils/balances');
 const { dateError } = require('../utils/dateGuard');
+const { refreshPurchaseCost } = require('../utils/purchaseCost');
 const { correctPostedInvoice } = require('../utils/postedCorrection');
 
 // what the client may set on an invoice; its status, approval and every money total are the server's
@@ -150,17 +151,9 @@ router.post('/:id/post', async (req, res) => {
         const stock = await lockStock(item.item_id, inv.warehouse_id, t);
         await stock.update({ quantity: Number(stock.quantity) + qty, weight: Number(stock.weight || 0) + wt }, { transaction: t });
 
-        // Effective purchase price = item cost net of its own discount, plus its
-        // proportional share of the invoice-level discount and tax, per unit weight.
-        const unit = wt > 0 ? wt : qty;
-        if (unit > 0) {
-          const itemNet = Number(item.total || 0);
-          // VAT is charged on the subtotal after discounts, so a line carries tax in proportion to its net share
-          const taxShare = Number(inv.subtotal || 0) > 0 ? Number(inv.tax_amount || 0) * (itemNet / Number(inv.subtotal)) : 0;
-          const discShare = Number(inv.subtotal || 0) > 0 ? Number(inv.discount || 0) * (itemNet / Number(inv.subtotal)) : 0;
-          const effectivePrice = (itemNet - discShare + taxShare) / unit;
-          if (effectivePrice > 0) await fullItem.update({ purchase_price: Math.round(effectivePrice * 100) / 100 }, { transaction: t });
-        }
+        // the item's cost = the price of its NEWEST purchase by date (this one, unless a later-dated one was
+        // posted before it): net of discounts, with its share of the invoice discount and VAT (utils/purchaseCost.js)
+        await refreshPurchaseCost(item.item_id, t);
         await StockMovement.create({
           item_id: item.item_id, warehouse_id: inv.warehouse_id,
           movement_type: 'فاتورة شراء', quantity: qty, weight: wt,

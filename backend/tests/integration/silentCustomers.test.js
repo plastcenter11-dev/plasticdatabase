@@ -15,7 +15,7 @@ beforeAll(async () => { await syncDb(); });
 afterAll(async () => { await sequelize.close(); });
 beforeEach(async () => { await truncateAll(); warehouse = await makeWarehouse(); });
 
-const daysAgo = (n) => new Date(Date.now() - n * 86400000).toISOString().slice(0, 10);
+const daysAgo = (n) => new Date(Date.now() - n * 86400000).toLocaleDateString('en-CA'); // local clock, like the server's today
 const invoice = (customer, date, total, status = 'posted') => SalesInvoice.create({
   invoice_no: `SI-${Date.now()}-${Math.random()}`, date, status, customer_id: customer.id, warehouse_id: warehouse.id, subtotal: total, total, paid: 0, remaining: total,
 });

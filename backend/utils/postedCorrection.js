@@ -10,7 +10,8 @@
 //   date   -> the invoice, its stock movements, the receipt / payment made with it and, for an invoice that
 //             came from a delivery note, the note and the movements written under the note's number
 //   prices -> line totals, subtotal, tax, total and remaining, the party's balance by the difference,
-//             the movements' unit price and the item's last price (only when this invoice set it)
+//             the movements' unit price and the item's last sale price (only when this invoice set it); a
+//             purchase's items get their cost again from their newest purchase by date (utils/purchaseCost.js)
 //
 // Quantities, weights, warehouse, party and invoice number are never touched: those moved stock, and a wrong
 // one is corrected with a return and a new invoice.
@@ -23,6 +24,7 @@ const { badRequest } = require('./clean');
 const { dateError } = require('./dateGuard');
 const { bump, lockParty } = require('./balances');
 const { belowCostError } = require('./invoiceRules');
+const { effectivePrice, refreshPurchaseCost } = require('./purchaseCost');
 
 const { sequelize, SalesInvoice, SalesInvoiceItem, SalesReturn, Customer, CashReceipt, PurchaseInvoice, PurchaseInvoiceItem, PurchaseReturn, Supplier, CashPayment, Item, StockMovement, DeliveryNote } = models;
 
@@ -42,18 +44,7 @@ const KINDS = {
 
 const sameMoney = (a, b) => Math.abs(Number(a) - Number(b)) < 0.005;
 
-// the price the item was given when this invoice was posted (see the post routes): the line net of its
-// discount plus its share of the invoice discount and tax, per unit weight (or count)
-function effectivePrice(line, header) {
-  const wt = Number(line.weight || 0);
-  const unit = wt > 0 ? wt : Number(line.quantity || 0);
-  if (!(unit > 0)) return 0;
-  const itemNet = Number(line.total || 0);
-  const sub = Number(header.subtotal || 0);
-  const taxShare = sub > 0 ? Number(header.tax_amount || 0) * (itemNet / sub) : 0;
-  const discShare = sub > 0 ? Number(header.discount || 0) * (itemNet / sub) : 0;
-  return Math.round(((itemNet - discShare + taxShare) / unit) * 100) / 100;
-}
+// the price a line gives the item (net of discounts, with its share of the invoice discount and tax): utils/purchaseCost.js
 
 async function correctPostedInvoice(kind, id, body, t) {
   const K = KINDS[kind];
@@ -135,8 +126,9 @@ async function correctPostedInvoice(kind, id, body, t) {
         if (mv) { used.push(mv.id); await mv.update({ unit_price: nl.price }, { transaction: t }); }
       }
 
-      // the item's last price, only if this invoice is the one that set it (a later invoice may have changed it since)
-      if (item && !(kind === 'sales' && !note && !item.is_stockable)) {
+      // the item's last SALE price, only if this invoice is the one that set it (a later invoice may have changed it
+      // since). A purchase's cost is worked out again below from the newest purchase by date.
+      if (kind === 'sales' && item && !(!note && !item.is_stockable)) {
         const current = Number(item[K.priceField] || 0);
         // a delivery-note invoice stores the plain price on the item; the others store the effective one
         const [wasPrice, nowPrice] = note ? [oldPrice, nl.price] : [oldEffective, newEffective];
@@ -153,6 +145,11 @@ async function correctPostedInvoice(kind, id, body, t) {
     // the payment made together with the invoice (same day, noted with its number) moves with it
     await K.Payment.update({ date: newDate }, { where: { notes: `${K.paymentPrefix} ${inv.invoice_no}`, [K.partyKey]: inv[K.partyKey], date: oldDate }, transaction: t });
     if (note) await note.update({ date: newDate }, { transaction: t });
+  }
+
+  // a purchase's new date or prices can change which purchase is the newest, and so each item's cost
+  if (kind === 'purchase') {
+    for (const itemId of new Set(lines.map(l => l.item_id))) await refreshPurchaseCost(itemId, t);
   }
 
   return K.Invoice.findByPk(inv.id, { include: [{ model: K.LineModel, as: 'items' }], transaction: t });
