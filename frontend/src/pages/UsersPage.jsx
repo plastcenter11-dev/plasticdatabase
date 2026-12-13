@@ -4,6 +4,7 @@ import { toast } from 'react-toastify';
 import Modal from '../components/Modal';
 import { MdAdd, MdEdit, MdDelete } from 'react-icons/md';
 import api from '../api/axios';
+import { useAuth } from '../hooks/useAuth';
 
 const allPermissions = [
   { key: 'items', label: 'الأصناف' },
@@ -37,6 +38,7 @@ const SPECIAL = {
 const emptyForm ={ username: '', password: '', role: 'user', is_active: true, permissions: {} };
 
 export default function UsersPage() {
+  const { user: me } = useAuth();
   const [users, setUsers] = useState([]);
   const [showModal, setShowModal] = useState(false);
   const [editing, setEditing] = useState(null);
@@ -108,7 +110,7 @@ export default function UsersPage() {
                 <td>
                   <div className="flex gap-1">
                     <button onClick={() => { setEditing(u); setForm({ username: u.username, password: '', role: u.role, is_active: u.is_active, permissions: u.permissions || {} }); setShowModal(true); }} className="erp-btn erp-btn-outline py-1 px-2 text-xs"><MdEdit size={14} /></button>
-                    {u.role !== 'admin' && <button onClick={() => handleDelete(u.id)} className="erp-btn erp-btn-danger py-1 px-2 text-xs"><MdDelete size={14} /></button>}
+                    {u.id !== me?.id && <button onClick={() => handleDelete(u.id)} className="erp-btn erp-btn-danger py-1 px-2 text-xs"><MdDelete size={14} /></button>}
                   </div>
                 </td>
               </tr>
