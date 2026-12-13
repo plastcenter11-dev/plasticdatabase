@@ -16,7 +16,7 @@ beforeAll(async () => { await syncDb(); });
 afterAll(async () => { await sequelize.close(); });
 beforeEach(async () => { await truncateAll(); owner = await mkAdmin('owner_p'); });
 
-const ALL = ['users', 'wipe', 'backup', 'year_close', 'year_edit_closed', 'year_view_closed'];
+const ALL = ['users', 'wipe', 'backup', 'year_create', 'year_close', 'year_edit_closed', 'year_view_closed'];
 const status = async (u, method, url, body = {}) => (await request(app)[method](url).set(as(u)).send(body)).status;
 
 describe('each power can be taken away on its own', () => {
@@ -40,6 +40,19 @@ describe('each power can be taken away on its own', () => {
       expect([m, u, await status(a, m, u)]).toEqual([m, u, 403]);
     }
     expect(await status(owner, 'get', '/api/backup/status')).toBe(200);
+  });
+  test('adding a new year', async () => {
+    const year = (n) => ({ name: String(n), start_date: `${n}-01-01`, end_date: `${n}-12-31` });
+    const a = await mkAdmin('no_create_year', ['year_create']);
+    expect(await status(a, 'post', '/api/financial-years', year(2031))).toBe(403);
+    expect(await status(a, 'get', '/api/financial-years')).toBe(200);              // still sees the years
+    expect(await FinancialYear.count()).toBe(0);
+    expect(await status(owner, 'post', '/api/financial-years', year(2032))).toBe(201);
+    // a plain user is still decided by the screen's own "create" permission
+    const clerk = await User.create({ username: 'clerk_y', password: 'x', role: 'user', permissions: { financial_years: ['view', 'create'] } });
+    expect(await status(clerk, 'post', '/api/financial-years', year(2033))).toBe(201);
+    const viewer = await User.create({ username: 'viewer_y', password: 'x', role: 'user', permissions: { financial_years: ['view'] } });
+    expect(await status(viewer, 'post', '/api/financial-years', year(2034))).toBe(403);
   });
   test('closing and re-opening a year', async () => {
     const a = await mkAdmin('no_close', ['year_close']);
@@ -102,7 +115,7 @@ describe('the rules that keep the system manageable', () => {
 });
 
 describe('a restricted admin keeps everything else', () => {
-  test('even with all six taken away, the screens and the tools stay', async () => {
+  test('even with all seven taken away, the screens and the tools stay', async () => {
     const a = await mkAdmin('bare_p', ALL);
     expect(await status(a, 'get', '/api/customers')).toBe(200);
     expect(await status(a, 'get', '/api/audit-logs')).toBe(200);

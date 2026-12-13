@@ -37,6 +37,7 @@ const ADMIN_POWERS = [
   { key: 'users', label: 'حقوق المستخدمين (إضافة وتعديل وحذف الحسابات وتحديد صلاحياتهم)' },
   { key: 'wipe', label: 'مسح كل البيانات' },
   { key: 'backup', label: 'النسخة الاحتياطية (تشغيل وتنزيل واستعادة وتغيير مجلد النسخة الإضافية)' },
+  { key: 'year_create', label: 'إضافة سنة مالية جديدة' },
   { key: 'year_close', label: 'إقفال السنة المالية وإعادة فتحها' },
   { key: 'year_edit_closed', label: 'تعديل سنة مالية مقفولة' },
   { key: 'year_view_closed', label: 'رؤية حركات السنوات المقفولة' },

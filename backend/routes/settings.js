@@ -146,7 +146,10 @@ router.get('/financial-years', async (req, res) => {
   catch (err) { res.status(errorStatus(err)).json({ error: describeError(err) }); }
 });
 
-router.post('/financial-years', async (req, res) => {
+// an admin account can have adding a year taken away (year_create); other accounts need the screen's 'create' permission (app.js)
+const canCreateYear = (req, res, next) => (req.user?.role === 'admin' && !hasAdminPower(req.user, 'year_create')
+  ? res.status(403).json({ error: 'ليس لديك صلاحية لإضافة سنة مالية' }) : next());
+router.post('/financial-years', canCreateYear, async (req, res) => {
   // a year is never created already closed or active: closing and activating have their own routes
   try { res.status(201).json(await FinancialYear.create(clean(FinancialYear, req.body, ['is_closed', 'is_active']))); }
   catch (err) { res.status(errorStatus(err)).json({ error: describeError(err) }); }

@@ -19,7 +19,7 @@ const wholeYear = (name) => {
 };
 
 export default function FinancialYearsPage() {
-  const { can, hasPower } = useAuth();   // closing / re-opening a year and changing a closed one are admin powers (they can be taken away)
+  const { can, hasPower, isAdmin } = useAuth();   // adding, closing / re-opening a year and changing a closed one are admin powers (they can be taken away)
   const [years, setYears] = useState([]);
   const [showModal, setShowModal] = useState(false);
   const [showCloseModal, setShowCloseModal] = useState(false);
@@ -97,7 +97,7 @@ export default function FinancialYearsPage() {
             <button onClick={() => { setCloseForm({ next_year_id: '' }); setShowCloseModal(true); }}
               className="erp-btn erp-btn-danger flex items-center gap-1"><MdLock size={18} /> إقفال السنة الحالية</button>
           )}
-          {can('financial_years', 'create') && <button onClick={openFresh} className="erp-btn erp-btn-primary flex items-center gap-1"><MdAdd size={20} /> إضافة سنة</button>}
+          {can('financial_years', 'create') && (!isAdmin() || hasPower('year_create')) && <button onClick={openFresh} className="erp-btn erp-btn-primary flex items-center gap-1"><MdAdd size={20} /> إضافة سنة</button>}
         </div>
       </div>
 

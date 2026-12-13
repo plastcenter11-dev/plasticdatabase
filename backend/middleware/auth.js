@@ -43,7 +43,7 @@ function adminOnly(req, res, next) {
 // What only an admin account can do, one by one. A full admin has all of them; an admin account can be given
 // fewer: its permissions then hold { admin_deny: [...] } with the powers taken away. (Everything else an admin
 // does - all the screens, the audit log, the options... - is not in this list.)
-const ADMIN_POWERS = ['users', 'wipe', 'backup', 'year_close', 'year_edit_closed', 'year_view_closed'];
+const ADMIN_POWERS = ['users', 'wipe', 'backup', 'year_create', 'year_close', 'year_edit_closed', 'year_view_closed'];
 function hasAdminPower(user, power) {
   if (user?.role !== 'admin') return false;
   const deny = user.permissions?.admin_deny;
