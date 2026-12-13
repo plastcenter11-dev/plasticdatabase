@@ -82,13 +82,21 @@ function FolderPicker({ start, onClose, onPick }) {
   const [view, setView] = useState({ path: '', parent: null, dirs: [] });
   const [error, setError] = useState('');
 
-  const open = useCallback((p) => {
+  const open = useCallback((p, { isStart = false } = {}) => {
     setError('');
     api.get('/backup/browse', { params: { path: p } })
       .then(r => setView(r.data))
-      .catch(err => setError(err.response?.data?.error || 'لا يمكن فتح هذا المكان'));
+      .catch(err => {
+        // the saved place is gone (a flash drive not plugged in): say so and show the drives, never a dead end
+        if (isStart && p) {
+          setError(`المكان المحفوظ (${p}) مش موجود أو مش متوصل: اختار مكان تاني من الأقراص دي`);
+          api.get('/backup/browse', { params: { path: '' } }).then(r => setView(r.data)).catch(() => {});
+          return;
+        }
+        setError(err.response?.data?.error || 'لا يمكن فتح هذا المكان');
+      });
   }, []);
-  useEffect(() => { open(start || ''); }, [open, start]);
+  useEffect(() => { open(start || '', { isStart: true }); }, [open, start]);
 
   return (
     <Modal title="اختيار مكان النسخة الثانية" onClose={onClose} width="max-w-lg" zIndex={60}>
