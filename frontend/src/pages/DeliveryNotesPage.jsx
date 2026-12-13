@@ -18,6 +18,8 @@ import Pager from '../components/Pager';
 import { html, printPage } from '../utils/printPage';
 import DateInput from '../components/DateInput';
 import { fmtDate } from '../utils/dates';
+import QuickAddParty from '../components/QuickAddParty';
+import QuickAddItem from '../components/QuickAddItem';
 
 const emptyItem = { item_id: '', item_name: '', item_code: '', net_weight: '', batch_no: '', roll_count: '', core_weight: '', wood_weight: '', stretch_weight: '', gross_weight: '', product_description: '' };
 
@@ -458,7 +460,7 @@ export default function DeliveryNotesPage() {
           <form onSubmit={handleSave} className="space-y-4">
             <div className="grid grid-cols-4 gap-3">
               <div>
-                <label className="form-label">العميل *</label>
+                <label className="form-label flex items-center justify-between gap-2">العميل * <QuickAddParty kind="customer" onCreated={p => { setCustomers(prev => [p, ...prev]); setForm(f => ({ ...f, customer_id: String(p.id) })); }} /></label>
                 <SearchableSelect className="erp-input" required value={form.customer_id} onChange={e => setForm({ ...form, customer_id: e.target.value })}>
                   <option value="">— اختر —</option>
                   {customers.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
@@ -506,7 +508,7 @@ export default function DeliveryNotesPage() {
                   </div>
                   <div className="grid grid-cols-3 gap-3 mb-2">
                     <div>
-                      <label className="form-label">الصنف *</label>
+                      <label className="form-label flex items-center justify-between gap-2">الصنف * <QuickAddItem items={allItems} onCreated={it => { setAllItems(prev => [it, ...prev]); updateItem(idx, 'item_id', String(it.id)); }} /></label>
                       <SearchableSelect className="erp-input" value={item.item_id} onChange={e => updateItem(idx, 'item_id', e.target.value)}>
                         <option value="">— اختر —</option>
                         {allItems.map(m => <option key={m.id} value={m.id}>{m.name} ({m.code})</option>)}

@@ -18,6 +18,7 @@ import { html, printPage } from '../utils/printPage';
 import DateInput from '../components/DateInput';
 import { fmtDate } from '../utils/dates';
 import { money } from '../utils/money';
+import QuickAddParty from '../components/QuickAddParty';
 
 const emptyItem = { item_id: '', quantity: '', weight: '', price: '', discount: 0 };
 const emptyNewItem = { code: '', name: '', category_id: '', unit: 'كيلو', purchase_price: '', reorder_level: '' };
@@ -284,7 +285,7 @@ export default function PurchaseInvoicePage() {
         <Modal title={editing ? 'تعديل فاتورة شراء' : 'فاتورة شراء جديدة'} onClose={() => setShowModal(false)} width="max-w-6xl">
           <form onSubmit={handleSave} className="space-y-4">
             <div className="grid grid-cols-3 gap-3">
-              <div><label className="form-label">المورد *</label><SearchableSelect className="erp-input" required value={form.supplier_id} onChange={e => setForm({ ...form, supplier_id: e.target.value })}><option value="">— اختر —</option>{suppliers.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}</SearchableSelect></div>
+              <div><label className="form-label flex items-center justify-between gap-2">المورد * <QuickAddParty kind="supplier" onCreated={s => { setSuppliers(prev => [s, ...prev]); setForm(f => ({ ...f, supplier_id: String(s.id) })); }} /></label><SearchableSelect className="erp-input" required value={form.supplier_id} onChange={e => setForm({ ...form, supplier_id: e.target.value })}><option value="">— اختر —</option>{suppliers.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}</SearchableSelect></div>
               <div><label className="form-label">المخزن{needsWarehouse ? ' *' : ''}</label><SearchableSelect className="erp-input" value={form.warehouse_id} onChange={e => setForm({ ...form, warehouse_id: e.target.value })}><option value="">— اختر —</option>{warehouses.map(w => <option key={w.id} value={w.id}>{w.name}</option>)}</SearchableSelect></div>
               {typedNumber && <div><label className="form-label">رقم الفاتورة *</label><input className="erp-input" required value={form.invoice_no || ''} onChange={e => setForm({ ...form, invoice_no: e.target.value })} /></div>}
               <div><label className="form-label">التاريخ *</label><DateInput className="erp-input" required value={form.date} onChange={e => setForm({ ...form, date: e.target.value })} /></div>

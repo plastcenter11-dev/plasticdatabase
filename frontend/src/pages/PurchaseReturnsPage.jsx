@@ -17,6 +17,7 @@ import { html, printPage } from '../utils/printPage';
 import DateInput from '../components/DateInput';
 import { fmtDate } from '../utils/dates';
 import { money } from '../utils/money';
+import QuickAddParty from '../components/QuickAddParty';
 
 const emptyItem = { item_id: '', name: '', quantity: '', weight: '', price: '', discount: 0, total: 0 };
 
@@ -228,7 +229,7 @@ export default function PurchaseReturnsPage() {
         <Modal title="مرتجع مشتريات جديد" onClose={() => setShowModal(false)} width="max-w-3xl">
           <form onSubmit={handleSave} className="space-y-4">
             <div className="grid grid-cols-4 gap-3">
-              <div><label className="form-label">المورد *</label><SearchableSelect className="erp-input" required value={form.supplier_id} onChange={e => handleSupplierChange(e.target.value)}><option value="">— اختر —</option>{suppliers.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}</SearchableSelect></div>
+              <div><label className="form-label flex items-center justify-between gap-2">المورد * <QuickAddParty kind="supplier" onCreated={p => { setSuppliers(prev => [p, ...prev]); handleSupplierChange(String(p.id)); }} /></label><SearchableSelect className="erp-input" required value={form.supplier_id} onChange={e => handleSupplierChange(e.target.value)}><option value="">— اختر —</option>{suppliers.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}</SearchableSelect></div>
               <div><label className="form-label">فاتورة الشراء (اختياري)</label><SearchableSelect className="erp-input" value={form.invoice_id} onChange={e => handleInvoiceChange(e.target.value)}><option value="">— بدون فاتورة —</option>{purchaseInvoices.map(inv => <option key={inv.id} value={inv.id}>{inv.invoice_no} ({fmtDate(inv.date)})</option>)}</SearchableSelect></div>
               <div><label className="form-label">المخزن{needsWarehouse ? ' *' : ''}</label><SearchableSelect className="erp-input" value={form.warehouse_id} onChange={e => setForm(f => ({ ...f, warehouse_id: e.target.value }))}><option value="">— اختر —</option>{warehouses.map(w => <option key={w.id} value={w.id}>{w.name}</option>)}</SearchableSelect></div>
               <div><label className="form-label">التاريخ *</label><DateInput className="erp-input" required value={form.date} onChange={e => setForm({ ...form, date: e.target.value })} /></div>

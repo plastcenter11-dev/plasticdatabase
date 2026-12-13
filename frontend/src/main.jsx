@@ -6,6 +6,7 @@ import 'react-toastify/dist/ReactToastify.css'
 import './index.css'
 import App from './App.jsx'
 import { focusNextField } from './utils/enterNav'
+import { installUnsavedGuard } from './utils/unsavedGuard'
 
 // Every form in the app has only a single explicit "حفظ" button, so a field's
 // native Enter-submits-the-form behavior does more harm than good: it saves
@@ -26,6 +27,13 @@ document.addEventListener('keydown', (e) => {
   if (el.classList.contains('erp-select') || el.hasAttribute('data-enter-self')) return; // these move on by themselves
   focusNextField(el, e.shiftKey ? -1 : 1);
 }, true);
+
+// A save attempt with an empty or wrong field: the browser reports every such field with an "invalid" event.
+// Marking them lets the CSS (.field-missing:invalid) show all of them in red at once, and stop when fixed.
+document.addEventListener('invalid', (e) => e.target.classList?.add('field-missing'), true);
+
+// Closing an entry screen or leaving the page with typed-in, unsaved data asks first.
+installUnsavedGuard();
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>

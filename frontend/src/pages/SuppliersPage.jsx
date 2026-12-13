@@ -7,6 +7,7 @@ import { MdAdd, MdEdit, MdDelete, MdSearch } from 'react-icons/md';
 import api from '../api/axios';
 import { useAuth } from '../hooks/useAuth';
 import { money } from '../utils/money';
+import NameHint, { usePartyLists, confirmDuplicate } from '../components/NameHint';
 
 const emptyForm = { name: '', phone: '', address: '', is_active: true };
 
@@ -16,6 +17,7 @@ export default function SuppliersPage() {
   const [search, setSearch] = useState('');
   const [showModal, setShowModal] = useState(false);
   const [editing, setEditing] = useState(null);
+  const partyLists = usePartyLists(showModal && !editing);
   const [form, setForm] = useState(emptyForm);
 
   const loadData = async (opts) => {
@@ -31,6 +33,7 @@ export default function SuppliersPage() {
   const openFresh = () => { setEditing(null); setForm(emptyForm); setShowModal(true); };
 
   const handleSave = async (e) => {
+    if (!editing && !confirmDuplicate(form.name, partyLists.suppliers, 'مورد')) { e.preventDefault(); return; }
     e.preventDefault();
     try {
       if (editing) { await api.put(`/suppliers/${editing.id}`, form); toast.success('تم تحديث المورد'); }
@@ -108,7 +111,7 @@ export default function SuppliersPage() {
       {showModal && (
         <Modal title={editing ? 'تعديل مورد' : 'إضافة مورد'} onClose={() => setShowModal(false)} width="max-w-md">
           <form onSubmit={handleSave} className="space-y-3">
-            <div><label className="form-label">اسم المورد *</label><input className="erp-input" required value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} /></div>
+            <div><label className="form-label">اسم المورد *</label><input className="erp-input" required value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} />{!editing && <NameHint name={form.name} lists={[{ label: 'مورد', records: partyLists.suppliers }, { label: 'عميل', records: partyLists.customers, other: true }]} />}</div>
             <div className="grid grid-cols-2 gap-3">
               <div><label className="form-label">الهاتف</label><input className="erp-input" value={form.phone} onChange={e => setForm({ ...form, phone: e.target.value })} /></div>
               <div><label className="form-label">العنوان</label><input className="erp-input" value={form.address} onChange={e => setForm({ ...form, address: e.target.value })} /></div>

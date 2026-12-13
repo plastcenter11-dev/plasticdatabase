@@ -11,6 +11,13 @@ import { fmtDate } from '../utils/dates';
 
 const emptyForm = { name: '', start_date: '', end_date: '' };
 
+// A name that is a year (2026) fills the dates with that whole calendar year. The dates stay editable, and once
+// they have been changed by hand (or the year is being edited) a new name does not overwrite them.
+const wholeYear = (name) => {
+  const y = String(name || '').trim();
+  return /^\d{4}$/.test(y) ? { start_date: `${y}-01-01`, end_date: `${y}-12-31` } : null;
+};
+
 export default function FinancialYearsPage() {
   const { can, isAdmin } = useAuth();   // closing and re-opening a year are the admin's alone
   const [years, setYears] = useState([]);
@@ -20,6 +27,13 @@ export default function FinancialYearsPage() {
   const [form, setForm] = useState(emptyForm);
   const [closeForm, setCloseForm] = useState({ next_year_id: '' });
   const [closing, setClosing] = useState(false);
+
+  const onNameChange = (name) => {
+    const before = wholeYear(form.name);
+    const untouched = (!form.start_date || form.start_date === before?.start_date) && (!form.end_date || form.end_date === before?.end_date);
+    const fill = !editing && untouched ? wholeYear(name) : null;
+    setForm({ ...form, name, ...(fill || {}) });
+  };
 
   const loadData = async () => {
     try { setYears((await api.get('/financial-years')).data); }
@@ -132,7 +146,7 @@ export default function FinancialYearsPage() {
       {showModal && (
         <Modal title={editing ? 'تعديل سنة مالية' : 'إضافة سنة مالية'} onClose={() => setShowModal(false)} width="max-w-md">
           <form onSubmit={handleSave} className="space-y-3">
-            <div><label className="form-label">المسمى *</label><input className="erp-input" required value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} placeholder="مثال: 2026" /></div>
+            <div><label className="form-label">المسمى *</label><input className="erp-input" required value={form.name} onChange={e => onNameChange(e.target.value)} placeholder="مثال: 2026" /></div>
             <div className="grid grid-cols-2 gap-3">
               <div><label className="form-label">تاريخ البداية *</label><DateInput className="erp-input" required value={form.start_date} onChange={e => setForm({ ...form, start_date: e.target.value })} /></div>
               <div><label className="form-label">تاريخ النهاية *</label><DateInput className="erp-input" required value={form.end_date} onChange={e => setForm({ ...form, end_date: e.target.value })} /></div>

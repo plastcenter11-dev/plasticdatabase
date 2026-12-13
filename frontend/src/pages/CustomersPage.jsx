@@ -13,6 +13,7 @@ import { useAuth } from '../hooks/useAuth';
 import usePaged from '../hooks/usePaged';
 import Pager from '../components/Pager';
 import { money } from '../utils/money';
+import NameHint, { usePartyLists, confirmDuplicate } from '../components/NameHint';
 
 const emptyForm = { name: '', phone: '', address: '', sales_rep: '', credit_limit: '', is_active: true };
 
@@ -29,6 +30,7 @@ export default function CustomersPage() {
   const clearFilters = () => { setSearch(''); setNameFilter(''); setBalanceFilter(''); setStatusFilter(''); resetSort(); };
   const [showModal, setShowModal] = useState(false);
   const [editing, setEditing] = useState(null);
+  const partyLists = usePartyLists(showModal && !editing);
   const [form, setForm] = useState(emptyForm);
   const [employees, setEmployees] = useState([]);
   useEffect(() => { api.get('/employees').then(r => setEmployees(r.data)).catch(() => {}); }, []);
@@ -67,6 +69,7 @@ export default function CustomersPage() {
   };
 
   const handleSave = async (e) => {
+    if (!editing && !confirmDuplicate(form.name, partyLists.customers, 'عميل')) { e.preventDefault(); return; }
     e.preventDefault();
     try {
       const payload = { ...form, credit_limit: Number(form.credit_limit || 0) };
@@ -162,7 +165,7 @@ export default function CustomersPage() {
       {showModal && (
         <Modal title={editing ? 'تعديل عميل' : 'إضافة عميل'} onClose={() => setShowModal(false)} width="max-w-lg">
           <form onSubmit={handleSave} className="space-y-3">
-            <div><label className="form-label">اسم العميل *</label><input className="erp-input" required value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} /></div>
+            <div><label className="form-label">اسم العميل *</label><input className="erp-input" required value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} />{!editing && <NameHint name={form.name} lists={[{ label: 'عميل', records: partyLists.customers }, { label: 'مورد', records: partyLists.suppliers, other: true }]} />}</div>
             <div className="grid grid-cols-2 gap-3">
               <div><label className="form-label">الهاتف</label><input className="erp-input" value={form.phone} onChange={e => setForm({ ...form, phone: e.target.value })} /></div>
               <div><label className="form-label">حد الائتمان</label><input type="number" className="erp-input" value={form.credit_limit} onChange={e => setForm({ ...form, credit_limit: e.target.value })} /></div>

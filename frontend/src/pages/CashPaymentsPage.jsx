@@ -15,6 +15,7 @@ import { fmtDate } from '../utils/dates';
 import { money } from '../utils/money';
 import useCompanyInfo from '../hooks/useCompanyInfo';
 import { printVoucher } from '../utils/voucher';
+import QuickAddParty from '../components/QuickAddParty';
 
 const today = () => todayStr();
 const emptyForm = () => ({ party_type: 'supplier', supplier_id: '', customer_id: '', amount: '', payment_method: 'نقدي', date: today(), notes: '' });
@@ -157,7 +158,7 @@ export default function CashPaymentsPage() {
 
             {!toCustomer ? (
               <div>
-                <label className="form-label">المورد *</label>
+                <label className="form-label flex items-center justify-between gap-2">المورد * <QuickAddParty kind="supplier" onCreated={p => { setSuppliers(prev => [p, ...prev]); setForm(f => ({ ...f, supplier_id: String(p.id) })); }} /></label>
                 <SearchableSelect className="erp-input" required value={form.supplier_id} onChange={e => setForm({ ...form, supplier_id: e.target.value })}>
                   <option value="">— اختر —</option>
                   {suppliers.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
@@ -173,7 +174,7 @@ export default function CashPaymentsPage() {
               </div>
             ) : (
               <div>
-                <label className="form-label">العميل *</label>
+                <label className="form-label flex items-center justify-between gap-2">العميل * <QuickAddParty kind="customer" onCreated={p => { setCustomers(prev => [p, ...prev]); setForm(f => ({ ...f, customer_id: String(p.id) })); }} /></label>
                 <SearchableSelect className="erp-input" required value={form.customer_id} onChange={e => setForm({ ...form, customer_id: e.target.value })}>
                   <option value="">— اختر —</option>
                   {customers.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}

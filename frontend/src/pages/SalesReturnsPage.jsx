@@ -16,6 +16,7 @@ import { html, printPage } from '../utils/printPage';
 import DateInput from '../components/DateInput';
 import { fmtDate } from '../utils/dates';
 import { money } from '../utils/money';
+import QuickAddParty from '../components/QuickAddParty';
 
 const emptyItem = { item_id: '', quantity: '', weight: '', price: '', discount: 0, total: 0 };
 
@@ -220,7 +221,7 @@ export default function SalesReturnsPage() {
           <form onSubmit={handleSave} className="space-y-4">
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="form-label">العميل *</label>
+                <label className="form-label flex items-center justify-between gap-2">العميل * <QuickAddParty kind="customer" onCreated={p => { setCustomers(prev => [p, ...prev]); handleCustomerChange(String(p.id)); }} /></label>
                 <SearchableSelect className="erp-input" required value={form.customer_id} onChange={e => handleCustomerChange(e.target.value)}>
                   <option value="">— اختر العميل —</option>
                   {customers.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}

@@ -93,6 +93,7 @@ export default function SearchableSelect({ value, onChange, children, className 
   const selectOption = (opt, andAdvance = false) => {
     if (!opt || opt.disabled) return;
     onChange({ target: { value: opt.value, name } });
+    inputRef.current?.dispatchEvent(new CustomEvent('userchange', { bubbles: true }));
     closeDropdown();
     if (andAdvance) advance();
   };

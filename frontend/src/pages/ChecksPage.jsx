@@ -16,6 +16,7 @@ import Pager from '../components/Pager';
 import DateInput from '../components/DateInput';
 import { fmtDate } from '../utils/dates';
 import { money } from '../utils/money';
+import QuickAddParty from '../components/QuickAddParty';
 
 const makeEmptyForm = (partyType) => ({ check_no: '', party_type: partyType, party_id: '', amount: '', due_date: '', bank_name: '', date: todayStr() });
 
@@ -175,7 +176,7 @@ export default function ChecksPage({ partyType = 'customer' }) {
               <div><label className="form-label">التاريخ</label><DateInput className="erp-input" value={form.date} onChange={e => setForm({ ...form, date: e.target.value })} /></div>
             </div>
             <div>
-              <label className="form-label">{isSupplier ? 'المورد *' : 'العميل *'}</label>
+              <label className="form-label flex items-center justify-between gap-2">{isSupplier ? 'المورد *' : 'العميل *'} <QuickAddParty kind={isSupplier ? 'supplier' : 'customer'} onCreated={p => { setParties(prev => [p, ...prev]); setForm(f => ({ ...f, party_id: String(p.id) })); }} /></label>
               <SearchableSelect className="erp-input" required value={form.party_id} onChange={e => setForm({ ...form, party_id: e.target.value })}>
                 <option value="">— اختر —</option>
                 {parties.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}

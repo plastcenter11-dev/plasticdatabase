@@ -15,6 +15,7 @@ import { fmtDate } from '../utils/dates';
 import { money } from '../utils/money';
 import useCompanyInfo from '../hooks/useCompanyInfo';
 import { printVoucher } from '../utils/voucher';
+import QuickAddParty from '../components/QuickAddParty';
 
 const emptyForm = { customer_id: '', amount: '', payment_method: 'نقدي', date: todayStr(), notes: '' };
 
@@ -126,7 +127,7 @@ export default function CashReceiptsPage() {
         <Modal title={editingId ? `تعديل تحصيل ${list.rows.find(r => r.id === editingId)?.receipt_no || ''}` : 'تحصيل نقدي جديد'} onClose={() => setShowModal(false)} width="max-w-md">
           <form onSubmit={handleSave} className="space-y-3">
             <div>
-              <label className="form-label">العميل *</label>
+              <label className="form-label flex items-center justify-between gap-2">العميل * <QuickAddParty kind="customer" onCreated={p => { setCustomers(prev => [p, ...prev]); setForm(f => ({ ...f, customer_id: String(p.id) })); }} /></label>
               <SearchableSelect className="erp-input" required value={form.customer_id} onChange={e => setForm({ ...form, customer_id: e.target.value })}>
                 <option value="">— اختر —</option>
                 {customers.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}

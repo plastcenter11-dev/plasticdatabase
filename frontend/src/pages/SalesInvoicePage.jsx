@@ -19,6 +19,8 @@ import { html, printPage } from '../utils/printPage';
 import DateInput from '../components/DateInput';
 import { fmtDate } from '../utils/dates';
 import { money } from '../utils/money';
+import QuickAddParty from '../components/QuickAddParty';
+import QuickAddItem from '../components/QuickAddItem';
 
 const emptyItem = { item_id: '', quantity: '', weight: '', price: '', discount: 0 };
 
@@ -289,7 +291,7 @@ export default function SalesInvoicePage() {
         <Modal title={editing ? 'تعديل فاتورة بيع' : 'فاتورة بيع جديدة'} onClose={() => setShowModal(false)} width="max-w-6xl">
           <form onSubmit={handleSave} className="space-y-4">
             <div className="grid grid-cols-4 gap-3">
-              <div><label className="form-label">العميل *</label><SearchableSelect className="erp-input" required value={form.customer_id} onChange={e => setForm({ ...form, customer_id: e.target.value })}><option value="">— اختر —</option>{customers.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</SearchableSelect></div>
+              <div><label className="form-label flex items-center justify-between gap-2">العميل * <QuickAddParty kind="customer" onCreated={c => { setCustomers(prev => [c, ...prev]); setForm(f => ({ ...f, customer_id: String(c.id) })); }} /></label><SearchableSelect className="erp-input" required value={form.customer_id} onChange={e => setForm({ ...form, customer_id: e.target.value })}><option value="">— اختر —</option>{customers.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</SearchableSelect></div>
               <div><label className="form-label">المندوب</label><SearchableSelect className="erp-input" value={form.employee_id} onChange={e => setForm({ ...form, employee_id: e.target.value })}><option value="">— بدون —</option>{employees.map(e => <option key={e.id} value={e.id}>{e.name} ({e.commission_rate}%)</option>)}</SearchableSelect></div>
               <div><label className="form-label">المخزن{needsWarehouse ? ' *' : ''}</label><SearchableSelect className="erp-input" value={form.warehouse_id} onChange={e => setForm({ ...form, warehouse_id: e.target.value })}><option value="">— اختر —</option>{warehouses.map(w => <option key={w.id} value={w.id}>{w.name}</option>)}</SearchableSelect></div>
               {typedNumber && <div><label className="form-label">رقم الفاتورة *</label><input className="erp-input" required value={form.invoice_no || ''} onChange={e => setForm({ ...form, invoice_no: e.target.value })} /></div>}
@@ -309,7 +311,7 @@ export default function SalesInvoicePage() {
                   const wt = Number(item.weight) || 0, pr = Number(item.price) || 0;
                   const lineTotal = wt * pr * (1 - (Number(item.discount || 0) / 100));
                   return (<tr key={idx}>
-                    <td className="min-w-[300px]"><SearchableSelect className="erp-input py-1" value={item.item_id} onChange={e => updateFormItem(idx, 'item_id', e.target.value)}><option value="">اختر صنف</option>{items.map(m => <option key={m.id} value={m.id}>{m.code} - {m.name}</option>)}</SearchableSelect>
+                    <td className="min-w-[300px]"><div className="flex gap-1"><SearchableSelect className="erp-input py-1 flex-1 min-w-0" value={item.item_id} onChange={e => updateFormItem(idx, 'item_id', e.target.value)}><option value="">اختر صنف</option>{items.map(m => <option key={m.id} value={m.id}>{m.code} - {m.name}</option>)}</SearchableSelect><QuickAddItem items={items} onCreated={it => { setItems(prev => [it, ...prev]); updateFormItem(idx, 'item_id', String(it.id)); }} /></div>
                       {(() => { const av = available(item.item_id); if (av === null) return null; const short = Number(item.weight) > av;
                         return <div className={`text-xs mt-0.5 ${short ? 'text-red-600 font-bold' : 'text-gray-500'}`}>المتاح في المخزن: {av.toLocaleString()} كجم{short ? ' — أقل من الوزن المطلوب' : ''}</div>; })()}
                     </td>

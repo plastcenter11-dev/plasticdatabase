@@ -13,6 +13,7 @@ import { useAuth } from '../hooks/useAuth';
 import usePaged from '../hooks/usePaged';
 import Pager from '../components/Pager';
 import { money } from '../utils/money';
+import NameHint, { confirmDuplicate } from '../components/NameHint';
 
 const emptyForm = { code: '', name: '', category_id: '', type_id: '', unit: 'كيلو', purchase_price: '', reorder_level: '', width: '', is_stockable: true };
 
@@ -70,6 +71,7 @@ export default function ItemsPage() {
   };
 
   const handleSave = async (e) => {
+    if (!editing && !confirmDuplicate(form.name, items, 'صنف')) { e.preventDefault(); return; }
     e.preventDefault();
     try {
       const payload = { ...form, purchase_price: Number(form.purchase_price || 0), reorder_level: Number(form.reorder_level || 0), width: form.width !== '' ? Number(form.width) : null, category_id: form.category_id ? Number(form.category_id) : null, type_id: form.type_id ? Number(form.type_id) : null };
@@ -223,7 +225,7 @@ export default function ItemsPage() {
             </div>
             <div>
               <label className="form-label">اسم الصنف *</label>
-              <input className="erp-input" required value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} />
+              <input className="erp-input" required value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} />{!editing && <NameHint name={form.name} lists={[{ label: 'صنف', records: items }]} />}
             </div>
             <div className="grid grid-cols-4 gap-3">
               <div>

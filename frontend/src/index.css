@@ -141,3 +141,11 @@ select.erp-input,
   .no-print { display: none !important; }
   body { direction: rtl; }
 }
+
+/* A field the user tried to save while it was empty or wrong (marked by the global "invalid" listener in main.jsx):
+   red until it is fixed. :invalid keeps it live, so it turns normal the moment the value is good. */
+.field-missing:invalid {
+  border-color: #dc2626 !important;
+  background-color: #fef2f2 !important;
+  box-shadow: 0 0 0 1px #dc2626;
+}
