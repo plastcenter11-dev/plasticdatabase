@@ -1,6 +1,6 @@
 // Delivery note: start a new note from an earlier note of the same customer.
 
-import { goto, clickText, field, fieldValue, save, sleep, eventually } from './lib.mjs';
+import { goto, clickText, field, fieldValue, save, sleep, eventually, isoDate } from './lib.mjs';
 
 const labels = (page) => page.evaluate(() => [...document.querySelectorAll('label')].map(l => l.textContent.replace(/\s+/g, ' ').trim()));
 
@@ -39,7 +39,7 @@ export const copyNoteRecipes = [
       if (await fieldValue(c.page, 'تعريف المنتج', 1) !== 'وصف ب') throw new Error('the product description was not copied');
       if (await fieldValue(c.page, 'اسم السائق') !== 'سائق قديم') throw new Error('the driver was not copied');
       // the date is today, not the old note's date
-      if (await fieldValue(c.page, 'التاريخ') !== c.today) throw new Error('the copied note should be dated today');
+      if (isoDate(await fieldValue(c.page, 'التاريخ')) !== c.today) throw new Error('the copied note should be dated today');
       await save(c.page, c.w, 'حفظ');
       await eventually(async () => (await notesOf()).length === 2, 'the copied note was not saved');
       const fresh = (await notesOf()).find(n => n.id !== old.id);

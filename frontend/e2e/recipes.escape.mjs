@@ -11,7 +11,7 @@ const HOSTILE = '<img src=x onerror="window.opener.__ran=1">';
 export async function seedPrintData(c, tag, extra) {
   const text = (label) => `${tag} ${label} ${extra}`;
   const d = { tag, warehouse: text('مخزن'), customer: text('زبون'), supplier: text('مورد'), item: text('صنف'), rep: text('مندوب'), saleNo: `${tag}-S ${extra}`, buyNo: `${tag}-P ${extra}` };
-  const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+  const yesterday = new Date(Date.now() - 86400000).toLocaleDateString('en-CA'); // local clock, like the app
   const warehouse = await c.api('POST', '/warehouses', { name: d.warehouse });
   const category = await c.api('POST', '/categories', { name: text('قسم') });
   const item = await c.api('POST', '/items', { code: `${tag}-IT`, name: d.item, unit: 'كيلو', purchase_price: 5, reorder_level: 1000000, is_stockable: true, category_id: category.id });

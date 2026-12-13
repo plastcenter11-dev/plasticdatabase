@@ -2,14 +2,17 @@
 // customer / remaining filters, sorting and "clear filters". 60 draft invoices
 // are created through the API for a dedicated customer so the counts are known.
 
-import { goto, sleep } from './lib.mjs';
+import { goto, sleep, isoDate } from './lib.mjs';
 
-const rows = (page) => page.evaluate(() => [...document.querySelectorAll('tbody tr')].filter(r => r.querySelectorAll('td').length > 3)
+// the date is turned back into yyyy-mm-dd outside the page (the screen shows day/month/year)
+const rows = async (page) => (await page.evaluate(() => [...document.querySelectorAll('tbody tr')].filter(r => r.querySelectorAll('td').length > 3)
   .map(r => {
     const t = [...r.querySelectorAll('td')].map(td => td.textContent.trim());
-    const num = (s) => Number(s.replace(/[^\d.]/g, ''));
-    return { no: t[1], date: t[2], customer: t[3], total: num(t[5]), paid: num(t[6]), remaining: num(t[7]) };
-  }));
+    // money is shown as '590.00 ج.م': read the first number (the dot of ج.م is not part of it)
+    const num = (s) => Number((String(s).replace(/,/g, '').match(/-?\d+(?:\.\d+)?/) || ['NaN'])[0]);
+    // columns: select, invoice no, delivery note no, date, customer, rep, total, paid, remaining
+    return { no: t[1], date: t[3], customer: t[4], total: num(t[6]), paid: num(t[7]), remaining: num(t[8]) };
+  }))).map(r => ({ ...r, date: isoDate(r.date) }));
 export const pager = (page) => page.evaluate(() => (document.body.innerText.match(/صفحة \d+ من \d+ — [\d,]+ فاتورة/) || [''])[0]);
 export const setInput = (page, el, value) => el.evaluate((e, v) => {
   Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(e, v);
@@ -44,7 +47,7 @@ export const listRecipes = [
         const paid = i % 3 === 0 ? total : 0; // 20 fully paid, 40 open
         await c.api('POST', '/sales-invoices', {
           customer_id: customer.id, warehouse_id: c.w1.id, invoice_no: `${tag}-${String(i + 1).padStart(2, '0')}`, date: dates[i % 3],
-          subtotal: total, total, paid, remaining: total - paid,
+          subtotal: total, total, paid, remaining: total - paid, tax_rate: 0, // no VAT: these recipes test the list, not the tax
           items: [{ item_id: c.items.a.id, quantity: 1, weight: 1, price: total, discount: 0, total }],
         });
       }

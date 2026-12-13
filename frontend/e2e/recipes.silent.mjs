@@ -1,13 +1,13 @@
 // "Customers who stopped buying but still owe": the report screen.
 
-import { goto, sleep, eventually } from './lib.mjs';
+import { goto, sleep, eventually, isoDate } from './lib.mjs';
 import { setInput, wait } from './recipes.lists.mjs';
 
-const daysAgo = (n) => new Date(Date.now() - n * 86400000).toISOString().slice(0, 10);
+const daysAgo = (n) => new Date(Date.now() - n * 86400000).toLocaleDateString('en-CA'); // local clock, like the app
 
-const rows = (page) => page.evaluate(() => [...document.querySelectorAll('tbody tr')]
+const rows = async (page) => (await page.evaluate(() => [...document.querySelectorAll('tbody tr')]
   .filter(r => r.querySelectorAll('td').length > 3)
-  .map(r => { const t = [...r.querySelectorAll('td')].map(td => td.textContent.trim()); return { name: t[1], balance: t[3], last: t[4], days: t[5], receipt: t[6] }; }));
+  .map(r => { const t = [...r.querySelectorAll('td')].map(td => td.textContent.trim()); return { name: t[1], balance: t[3], last: t[4], days: t[5], receipt: t[6] }; }))).map(r => ({ ...r, last: isoDate(r.last) }));
 
 export const silentRecipes = [
   {
@@ -17,16 +17,17 @@ export const silentRecipes = [
       const mk = async (name, ago, total) => {
         const cust = await c.api('POST', '/customers', { name: `${name} ${tag}` });
         const inv = await c.api('POST', '/sales-invoices', {
-          customer_id: cust.id, warehouse_id: c.w1.id, invoice_no: `E2E-SIL-${tag}-${cust.id}`, date: daysAgo(ago), subtotal: total, total, paid: 0, remaining: total,
+          customer_id: cust.id, warehouse_id: c.w1.id, invoice_no: `E2E-SIL-${tag}-${cust.id}`, date: daysAgo(ago), subtotal: total, total, paid: 0, remaining: total, tax_rate: 0, // round figures, no VAT
           items: [{ item_id: c.items.a.id, quantity: 1, weight: 10, price: total / 10, discount: 0, total }],
         });
         await c.api('POST', `/sales-invoices/${inv.id}/post`);
-        return cust;
+        // the server works the money out itself (14% VAT on top): the customer owes the invoice's own total
+        return { ...cust, owes: Number(inv.total) };
       };
       const quiet = await mk('E2E صامت', 100, 274000);
       await mk('E2E نشط', 5, 8000);
       const settled = await mk('E2E سدد', 100, 1000);
-      await c.api('POST', '/finance/cash-receipts', { customer_id: settled.id, amount: 1000, date: daysAgo(90), payment_method: 'نقدي' });
+      await c.api('POST', '/finance/cash-receipts', { customer_id: settled.id, amount: settled.owes, date: daysAgo(90), payment_method: 'نقدي' });
 
       await goto(c.page, c.base, '/reports/silent-customers');
       const mine = async () => (await rows(c.page)).filter(r => r.name.includes(tag));

@@ -96,10 +96,19 @@ export const editDeleteRecipes = [
       const before = await weightOf(c, c.items.a.id);
       await goto(c.page, c.base, '/sales-invoices');
       await search(c.page, no);
-      await rowAction(c.page, no, 'delete');
-      await sleep(1200);
-      const toast = await c.page.evaluate(() => [...document.querySelectorAll('.Toastify__toast--error')].map(t => t.textContent.trim()).join('|'));
-      if (!toast.includes('مرحّلة')) throw new Error('expected a refusal toast, got: "' + toast + '"');
+      // a posted invoice shows no delete button at all (only drafts can be deleted from the list) ...
+      await sleep(600);
+      const hasDelete = await c.page.evaluate((no) => {
+        const tr = [...document.querySelectorAll('tbody tr')].find(r => r.textContent.includes(no));
+        if (!tr) return 'no row';
+        return [...tr.querySelectorAll('button')].some(b => b.classList.contains('erp-btn-danger'));
+      }, no);
+      if (hasDelete === 'no row') throw new Error('the posted invoice is not in the list');
+      if (hasDelete) throw new Error('a posted invoice shows a delete button');
+      // ... and the server refuses the delete when it is asked directly
+      let refusal = '';
+      try { await c.api('DELETE', `/sales-invoices/${inv.id}`); } catch (e) { refusal = e.message; }
+      if (!/-> 4\d\d/.test(refusal)) throw new Error('deleting a posted invoice through the API was not refused: "' + refusal + '"');
       if (!(await c.api('GET', '/sales-invoices')).some(i => i.id === inv.id)) throw new Error('the posted invoice was deleted');
       if (await weightOf(c, c.items.a.id) !== before) throw new Error('stock changed although the delete was refused');
     },

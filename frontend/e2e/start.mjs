@@ -36,7 +36,7 @@ const env = readEnv(path.join(backendDir, '.env'));
 if (!/e2e/.test(DB)) throw new Error('refusing to use a database that is not clearly a scratch one');
 
 async function withDb(fn) {
-  const conn = await mysql.createConnection({ host: env.DB_HOST, user: env.DB_USER, password: env.DB_PASS });
+  const conn = await mysql.createConnection({ host: env.DB_HOST, port: Number(env.DB_PORT) || 3306, user: env.DB_USER, password: env.DB_PASS });
   try { return await fn(conn); } finally { await conn.end(); }
 }
 

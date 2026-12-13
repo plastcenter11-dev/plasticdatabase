@@ -124,14 +124,17 @@ export const optionsRecipes = [
         const countBefore = (await c.api('GET', '/sales-invoices')).length;
         await goto(c.page, c.base, '/sales-invoices');
         await clickText(c.page, 'فاتورة جديدة');
-        await fillInvoice(c, 5); // the item costs 10
+        // the item's cost is its LAST purchase price (VAT included), so it moves with the earlier recipes' purchases: read it now
+        const cost = Number((await c.api('GET', '/items')).find(i => i.id === c.items.a.id).purchase_price);
+        if (!(cost > 1)) throw new Error('item A has no usable cost price: ' + cost);
+        await fillInvoice(c, Math.floor(cost / 2));
         let message = '';
         try { await save(c.page, c.w); } catch (e) { message = e.message; }
         if (!message.includes('سعر التكلفة')) throw new Error('a sale under cost was not refused with the cost message: "' + message + '"');
         if ((await c.api('GET', '/sales-invoices')).length !== countBefore) throw new Error('the below-cost invoice was saved');
         // a price at cost is accepted
         await c.page.evaluate(() => document.querySelectorAll('.Toastify__toast').forEach(t => t.remove()));
-        await cell(c.page, 0, 0, 3, 10);
+        await cell(c.page, 0, 0, 3, Math.ceil(cost));
         await save(c.page, c.w);
         await eventually(async () => (await c.api('GET', '/sales-invoices')).length === countBefore + 1, 'the invoice at cost was not saved');
       });

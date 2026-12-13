@@ -65,7 +65,7 @@ async function api(method, url, body) {
 
 // base records every recipe can pick from, created through the API (re-runnable)
 async function seed() {
-  const today = new Date().toISOString().slice(0, 10);
+  const today = new Date().toLocaleDateString('en-CA'); // yyyy-mm-dd on this computer's clock, like the app's todayStr()
   const ensure = async (listUrl, createUrl, match, body) => {
     const existing = (await api('GET', listUrl)).find(match);
     return existing || api('POST', createUrl, body);
@@ -79,6 +79,10 @@ async function seed() {
   const customer = await ensure('/customers', '/customers', x => x.name === 'E2E عميل', { name: 'E2E عميل' });
   const supplier = await ensure('/suppliers', '/suppliers', x => x.name === 'E2E مورد', { name: 'E2E مورد' });
   await ensure('/employees', '/employees', x => x.name === 'E2E مندوب', { name: 'E2E مندوب' });
+  // a working database always has an active financial year (the year recipes switch away from it and back)
+  const thisYear = today.slice(0, 4);
+  const year = await ensure('/financial-years', '/financial-years', x => x.name === 'E2E جارية (سنة)', { name: 'E2E جارية (سنة)', start_date: `${thisYear}-01-01`, end_date: `${thisYear}-12-31` });
+  if (!(await api('GET', '/financial-years')).some(y => y.is_active)) await api('POST', `/financial-years/${year.id}/activate`);
   const stock = await api('GET', '/stock/items-stock');
   for (const it of [a, b]) {
     const here = (stock.find(s => s.item_id === it.id) || { warehouses: [] }).warehouses.find(w => w.warehouse_id === w1.id);

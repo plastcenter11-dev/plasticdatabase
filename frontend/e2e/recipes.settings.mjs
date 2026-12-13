@@ -102,17 +102,21 @@ export const settingsRecipes = [
     name: 'تغيير كلمة المرور من الشاشة',
     run: async (c) => {
       const username = 'e2e_pw';
-      if (!(await c.api('GET', '/users')).some(u => u.username === username)) {
-        await c.api('POST', '/users', { username, password: 'old-pass-1', role: 'user', permissions: {} });
-      }
+      // the user starts with old-pass-1 every time (an earlier run may have changed it)
+      const existing = (await c.api('GET', '/users')).find(u => u.username === username);
+      if (existing) await c.api('PUT', `/users/${existing.id}`, { password: 'old-pass-1' });
+      else await c.api('POST', '/users', { username, password: 'old-pass-1', role: 'user', permissions: {} });
+      const signIn = async (password) => {
+        await page.goto(c.base + '/login', { waitUntil: 'networkidle0' });
+        await page.type('input[placeholder="admin"]', username);
+        await page.type('input[type="password"]', password);
+        await clickText(page, 'تسجيل الدخول');
+        await sleep(1500);
+      };
       const context = await c.browser.createBrowserContext();
       const page = await context.newPage();
       try {
-        await page.goto(c.base + '/login', { waitUntil: 'networkidle0' });
-        await page.type('input[placeholder="admin"]', username);
-        await page.type('input[type="password"]', 'old-pass-1');
-        await clickText(page, 'تسجيل الدخول');
-        await sleep(1500);
+        await signIn('old-pass-1');
         await goto(page, c.base, '/settings/change-password');
         await field(page, 'كلمة المرور الحالية', 'old-pass-1');
         await field(page, 'كلمة المرور الجديدة', 'new-pass-2');
@@ -121,6 +125,8 @@ export const settingsRecipes = [
         await sleep(1200);
         if (await login(c, username, 'old-pass-1') === 200) throw new Error('the old password still works');
         if (await login(c, username, 'new-pass-2') !== 200) throw new Error('the new password does not work');
+        // a password change ends the sessions signed in before it (this one too): sign in again with the new one
+        await signIn('new-pass-2');
         // a wrong current password is refused
         await goto(page, c.base, '/settings/change-password');
         await field(page, 'كلمة المرور الحالية', 'wrong-pass');

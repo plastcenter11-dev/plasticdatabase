@@ -2,18 +2,20 @@
 // filters, sort), delivery notes (search, date, filters, sort) and the item
 // movement report (warehouse, date range, type filter, running balance).
 
-import { goto, field, sleep } from './lib.mjs';
+import { goto, field, sleep, isoDate } from './lib.mjs';
 import { pager, setInput, wait, clickButton, pickInHeader } from './recipes.lists.mjs';
 
-const tableRows = (page, cols) => page.evaluate((cols) => [...document.querySelectorAll('tbody tr')]
+// the date column is turned back into yyyy-mm-dd (the screens show day/month/year)
+const tableRows = async (page, cols) => (await page.evaluate((cols) => [...document.querySelectorAll('tbody tr')]
   .filter(r => r.querySelectorAll('td').length > 3)
   .map(r => {
     const t = [...r.querySelectorAll('td')].map(td => td.textContent.trim());
     const out = {};
     for (const [name, i] of Object.entries(cols)) out[name] = t[i];
     return out;
-  }), cols);
-const num = (s) => Number(String(s).replace(/[^\d.-]/g, ''));
+  }), cols)).map(r => ('date' in r ? { ...r, date: isoDate(r.date) } : r));
+// money is shown as '10.00 ج.م': read the first number (the dot of ج.م is not part of it)
+const num = (s) => Number((String(s).replace(/,/g, '').match(/-?\d+(?:\.\d+)?/) || ['NaN'])[0]);
 
 export const lists2Recipes = [
   {
@@ -27,7 +29,7 @@ export const lists2Recipes = [
         const paid = i % 4 === 0 ? total : 0; // 10 fully paid, 30 open
         await c.api('POST', '/purchase-invoices', {
           supplier_id: supplier.id, warehouse_id: c.w1.id, invoice_no: `${tag}-${String(i + 1).padStart(2, '0')}`, date: dates[i % 3],
-          subtotal: total, total, paid, remaining: total - paid,
+          subtotal: total, total, paid, remaining: total - paid, tax_rate: 0, // no VAT: these recipes test the list, not the tax
           items: [{ item_id: c.items.a.id, quantity: 1, weight: 1, price: total, discount: 0, total }],
         });
       }

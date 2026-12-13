@@ -47,6 +47,10 @@ async function controlFor(page, label, nth = 0) {
 }
 
 async function setValue(page, el, value) {
+  // A date field is the DateInput component: the visible box takes day/month/year text, and next to it sits the
+  // browser's own (hidden) date input that takes yyyy-mm-dd, the way the tests give dates. Fill that one.
+  const picker = await el.evaluateHandle(e => (e.type === 'text' && e.parentElement?.querySelector('input[type="date"][aria-hidden="true"]')) || null);
+  if (picker.asElement()) el = picker.asElement();
   const kind = await el.evaluate(e => (e.tagName === 'SELECT' ? 'native-select' : e.classList.contains('erp-select') ? 'search-select' : e.type));
   if (kind === 'native-select') {
     await el.select(String(value));
@@ -119,6 +123,8 @@ export async function rowCount(page, tableIndex) {
 // own success toast, a closed form, or an error toast / failed request.
 export async function save(page, watcher, label = 'حفظ') {
   watcher.reset();
+  // the screens open now are marked, so a NEW empty screen opened after it ("save and new") can be told apart
+  await page.evaluate((SCOPE) => document.querySelectorAll(SCOPE).forEach(s => s.setAttribute('data-e2e-saving', '')), SCOPE);
   await clickText(page, label, { within: SCOPE });
   const deadline = Date.now() + 10000;
   while (Date.now() < deadline) {
@@ -129,10 +135,32 @@ export async function save(page, watcher, label = 'حفظ') {
     }), SCOPE);
     if (state.error.length) throw new Error(`error toast: ${state.error.join(' | ')}`);
     if (watcher.failed.length) throw new Error(`failed request: ${watcher.failed.join(' | ')}`);
-    if (state.success.length || !state.open) { await sleep(300); return state.success[0] || ''; }
+    if (state.success.length || !state.open) { await sleep(300); await closeFreshScreen(page); return state.success[0] || ''; }
     await sleep(150);
   }
   throw new Error('the form neither closed nor showed a success message');
+}
+
+// After a new record is saved the app opens the same screen again, empty, for the next one (utils/saveAndNew.js).
+// A test saves one record and goes on with the list behind it, so that fresh screen is closed, like a person would.
+// The screen that was saved (marked above) is left alone if it is still open: e.g. a quick-add over a form.
+async function closeFreshScreen(page) {
+  // saveAndNew closes the saved screen and opens a new one a moment later: wait for that (at most ~1 s)
+  let fresh = false;
+  for (let i = 0; i < 8 && !fresh; i++) {
+    fresh = await page.evaluate((SCOPE) => [...document.querySelectorAll(SCOPE)].some(s => !s.hasAttribute('data-e2e-saving')), SCOPE);
+    if (!fresh) await sleep(125);
+  }
+  await page.evaluate((SCOPE) => {
+    const scopes = [...document.querySelectorAll(SCOPE)];
+    const fresh = scopes.filter(s => !s.hasAttribute('data-e2e-saving')).pop();
+    scopes.forEach(s => s.removeAttribute('data-e2e-saving'));
+    if (!fresh) return;
+    const card = fresh.closest('[data-modal-card]') || fresh;
+    const x = card.querySelector('[data-modal-close]');
+    if (x) x.click();
+  }, SCOPE);
+  if (fresh) await sleep(250);
 }
 
 // After an action that is not a form save (posting, confirming): wait a moment and
@@ -168,3 +196,10 @@ export async function eventually(check, what, ms = 8000) {
     await sleep(400);
   }
 }
+
+// Dates are shown day/month/year (utils/dates.js fmtDate): 10/04/2026 -> 2026-04-10, so tests can compare with the
+// yyyy-mm-dd they sent. Anything else (an opening-balance row's text) is returned unchanged.
+export const isoDate = (s) => {
+  const m = String(s ?? '').trim().match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+  return m ? `${m[3]}-${m[2]}-${m[1]}` : s;
+};

@@ -38,13 +38,13 @@ export const yearCloseRecipes = [
         const saleItems = (total) => [{ item_id: c.items.a.id, quantity: 1, weight: 10, price: total / 10, discount: 0, total }];
         const sale1 = await c.api('POST', '/sales-invoices', {
           customer_id: customer.id, warehouse_id: c.w1.id, invoice_no: 'E2E-Y1-S-' + Date.now(), date: '2003-06-10',
-          subtotal: 1000, total: 1000, paid: 400, remaining: 600, items: saleItems(1000),
+          subtotal: 1000, total: 1000, paid: 400, remaining: 600, tax_rate: 0, items: saleItems(1000), // no VAT: round figures
         });
         await c.api('POST', `/sales-invoices/${sale1.id}/post`);
         await c.api('POST', '/finance/cash-receipts', { customer_id: customer.id, amount: 100, date: '2003-07-01', payment_method: 'نقدي' });
         const buy1 = await c.api('POST', '/purchase-invoices', {
           supplier_id: supplier.id, warehouse_id: c.w1.id, invoice_no: 'E2E-Y1-P-' + Date.now(), date: '2003-06-15',
-          subtotal: 800, total: 800, paid: 300, remaining: 500, items: saleItems(800),
+          subtotal: 800, total: 800, paid: 300, remaining: 500, tax_rate: 0, items: saleItems(800),
         });
         await c.api('POST', `/purchase-invoices/${buy1.id}/post`);
         await c.api('POST', '/finance/cash-payments', { supplier_id: supplier.id, amount: 100, date: '2003-07-05', payment_method: 'نقدي' });
@@ -67,12 +67,12 @@ export const yearCloseRecipes = [
         // ---- year 2 documents
         const sale2 = await c.api('POST', '/sales-invoices', {
           customer_id: customer.id, warehouse_id: c.w1.id, invoice_no: 'E2E-Y2-S-' + Date.now(), date: '2004-02-01',
-          subtotal: 200, total: 200, paid: 0, remaining: 200, items: saleItems(200),
+          subtotal: 200, total: 200, paid: 0, remaining: 200, tax_rate: 0, items: saleItems(200),
         });
         await c.api('POST', `/sales-invoices/${sale2.id}/post`);
         const buy2 = await c.api('POST', '/purchase-invoices', {
           supplier_id: supplier.id, warehouse_id: c.w1.id, invoice_no: 'E2E-Y2-P-' + Date.now(), date: '2004-02-05',
-          subtotal: 100, total: 100, paid: 0, remaining: 100, items: saleItems(100),
+          subtotal: 100, total: 100, paid: 0, remaining: 100, tax_rate: 0, items: saleItems(100),
         });
         await c.api('POST', `/purchase-invoices/${buy2.id}/post`);
         if (Number((await customerOf(customer.id)).balance) !== 700) throw new Error('the customer balance after a 200 sale in the new year should be 700');
