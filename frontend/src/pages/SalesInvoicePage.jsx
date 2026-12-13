@@ -80,6 +80,12 @@ export default function SalesInvoicePage() {
 
   const filtered = invoices; // filtered and paged by the server
 
+  // The rep is written on the customer's own screen (by name); picking the customer fills the invoice's rep from it.
+  const chooseCustomer = (customerId, list = customers) => {
+    const name = String(list.find(c => String(c.id) === String(customerId))?.sales_rep || '').trim();
+    const rep = name ? employees.find(e => String(e.name).trim() === name) : null;
+    setForm(f => ({ ...f, customer_id: customerId, employee_id: rep ? String(rep.id) : '' }));
+  };
   const updateFormItem = (idx, field, value) => {
     const fitems = [...form.items];
     fitems[idx] = { ...fitems[idx], [field]: value };
@@ -291,8 +297,8 @@ export default function SalesInvoicePage() {
         <Modal title={editing ? 'تعديل فاتورة بيع' : 'فاتورة بيع جديدة'} onClose={() => setShowModal(false)} width="max-w-6xl">
           <form onSubmit={handleSave} className="space-y-4">
             <div className="grid grid-cols-4 gap-3">
-              <div><label className="form-label flex items-center justify-between gap-2">العميل * <QuickAddParty kind="customer" onCreated={c => { setCustomers(prev => [c, ...prev]); setForm(f => ({ ...f, customer_id: String(c.id) })); }} /></label><SearchableSelect className="erp-input" required value={form.customer_id} onChange={e => setForm({ ...form, customer_id: e.target.value })}><option value="">— اختر —</option>{customers.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</SearchableSelect></div>
-              <div><label className="form-label">المندوب</label><SearchableSelect className="erp-input" value={form.employee_id} onChange={e => setForm({ ...form, employee_id: e.target.value })}><option value="">— بدون —</option>{employees.map(e => <option key={e.id} value={e.id}>{e.name} ({e.commission_rate}%)</option>)}</SearchableSelect></div>
+              <div><label className="form-label flex items-center justify-between gap-2">العميل * <QuickAddParty kind="customer" onCreated={c => { setCustomers(prev => [c, ...prev]); chooseCustomer(String(c.id), [c, ...customers]); }} /></label><SearchableSelect className="erp-input" required value={form.customer_id} onChange={e => chooseCustomer(e.target.value)}><option value="">— اختر —</option>{customers.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</SearchableSelect></div>
+              <div><label className="form-label">المندوب</label><SearchableSelect className="erp-input" value={form.employee_id} onChange={e => setForm({ ...form, employee_id: e.target.value })}><option value="">— بدون —</option>{employees.map(e => <option key={e.id} value={e.id}>{e.name}</option>)}</SearchableSelect></div>
               <div><label className="form-label">المخزن{needsWarehouse ? ' *' : ''}</label><SearchableSelect className="erp-input" value={form.warehouse_id} onChange={e => setForm({ ...form, warehouse_id: e.target.value })}><option value="">— اختر —</option>{warehouses.map(w => <option key={w.id} value={w.id}>{w.name}</option>)}</SearchableSelect></div>
               {typedNumber && <div><label className="form-label">رقم الفاتورة *</label><input className="erp-input" required value={form.invoice_no || ''} onChange={e => setForm({ ...form, invoice_no: e.target.value })} /></div>}
               <div><label className="form-label">التاريخ *</label><DateInput className="erp-input" required value={form.date} onChange={e => setForm({ ...form, date: e.target.value })} /></div>
