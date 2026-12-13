@@ -15,3 +15,6 @@ first-login.txt
 # written by update-server.ps1 / the update script copied next to it
 .built-commit
 deploy/windows/.update-latest.ps1
+
+# database backups (the second backup copy may be pointed at this folder): never to GitHub, the repo is public
+*.sql
