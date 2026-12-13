@@ -27,6 +27,7 @@ app.use('/api/audit-logs', auth, adminOnly, require('./routes/audit'));
 app.use('/api/integrity', auth, adminOnly, require('./routes/integrity'));
 app.use('/api/wipe', auth, adminOnly, require('./routes/wipe'));
 app.use('/api/items', auth, requireModule('items'), require('./routes/items'));
+app.use('/api/parties', auth, requireModule('customers'), requireModule('suppliers'), require('./routes/parties'));
 app.use('/api/warehouses', auth, requireModule('warehouses'), require('./routes/warehouses'));
 app.use('/api/customers', auth, requireModule('customers'), require('./routes/customers'));
 app.use('/api/suppliers', auth, requireModule('suppliers'), require('./routes/suppliers'));

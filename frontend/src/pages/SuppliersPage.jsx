@@ -45,6 +45,19 @@ export default function SuppliersPage() {
     catch (err) { toast.error(err.response?.data?.error || 'خطأ'); }
   };
 
+  // the same party is also a customer: one record in each list, linked (the statement screen shows them as one account)
+  const canLink = can('suppliers', 'edit') && can('customers', 'create');
+  const makeCustomer = async (s) => {
+    if (!window.confirm(`إضافة «${s.name}» كعميل كمان؟\nهيتعمل له حساب عميل بنفس الاسم ويتربط بحساب المورد، وبعدها تقدر تبيع له وتشوف كشف حساب واحد للاتنين.`)) return;
+    try { await api.post(`/parties/supplier/${s.id}/make-customer`); toast.success('تم، وبقى عميل كمان'); loadData(); }
+    catch (err) { toast.error(err.response?.data?.error || 'خطأ'); }
+  };
+  const unlink = async (s) => {
+    if (!window.confirm(`فك الربط بين المورد «${s.name}» وحساب العميل؟\nالحسابين وكل حركاتهم تفضل زي ما هي، بس هيرجعوا حسابين منفصلين في كشف الحساب.`)) return;
+    try { await api.post(`/parties/customer/${s.linked_customer_id}/unlink`); toast.success('تم فك الربط'); loadData(); }
+    catch (err) { toast.error(err.response?.data?.error || 'خطأ'); }
+  };
+
   const totalBalance = suppliers.reduce((sum, s) => sum + Number(s.balance || 0), 0);
 
   return (
@@ -72,7 +85,7 @@ export default function SuppliersPage() {
             {filtered.map((s, i) => (
               <tr key={s.id}>
                 <td className="text-gray-400">{i + 1}</td>
-                <td className="font-medium">{s.name}</td>
+                <td className="font-medium">{s.name}{s.linked_customer_id && <span className="badge badge-blue mr-2 text-xs">عميل أيضًا</span>}</td>
                 <td className="font-mono text-sm">{s.phone}</td>
                 <td className="text-gray-600 text-sm">{s.address}</td>
                 <td className={Number(s.balance) > 0 ? 'text-red-600 font-bold' : 'text-green-600'}>{money(s.balance)} ج.م</td>
@@ -80,6 +93,9 @@ export default function SuppliersPage() {
                 <td>
                   <div className="flex gap-1">
                     {can('suppliers', 'edit') && <button onClick={() => { setEditing(s); setForm({ name: s.name, phone: s.phone || '', address: s.address || '', is_active: s.is_active }); setShowModal(true); }} className="erp-btn erp-btn-outline py-1 px-2 text-xs"><MdEdit size={14} /></button>}
+                    {canLink && (s.linked_customer_id
+                      ? <button onClick={() => unlink(s)} className="erp-btn erp-btn-outline py-1 px-2 text-xs whitespace-nowrap">فك الربط</button>
+                      : <button onClick={() => makeCustomer(s)} className="erp-btn erp-btn-outline py-1 px-2 text-xs whitespace-nowrap">إضافة كعميل</button>)}
                     {can('suppliers', 'delete') && <button onClick={() => handleDelete(s.id)} className="erp-btn erp-btn-danger py-1 px-2 text-xs"><MdDelete size={14} /></button>}
                   </div>
                 </td>

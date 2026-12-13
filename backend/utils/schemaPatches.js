@@ -15,6 +15,8 @@ const PATCHES = [
   { table: 'customers', column: 'sales_rep', definition: { type: DataTypes.STRING(100), allowNull: true } },
   // Cash payments can also be made back to a customer (a refund), not only to a supplier.
   { table: 'cash_payments', column: 'customer_id', definition: { type: DataTypes.INTEGER, allowNull: true, references: { model: 'customers', key: 'id' } } },
+  // A customer that is also a supplier: the id of its supplier record.
+  { table: 'customers', column: 'supplier_id', definition: { type: DataTypes.INTEGER, allowNull: true } },
   // Sessions signed in before the last password change stop working.
   { table: 'users', column: 'password_changed_at', definition: { type: DataTypes.DATE, allowNull: true } },
 ];

@@ -8,9 +8,10 @@ import DateInput from '../components/DateInput';
 import { fmtDate } from '../utils/dates';
 import { money } from '../utils/money';
 
-export default function SupplierStatementPage() {
+// fixedId: opened from the combined «كشف حساب» screen, which has already picked the account (no picker here then)
+export default function SupplierStatementPage({ fixedId = '' } = {}) {
   const [suppliers, setSuppliers] = useState([]);
-  const [supplierId, setSupplierId] = useState('');
+  const [supplierId, setSupplierId] = useState(fixedId ? String(fixedId) : '');
   const [movements, setMovements] = useState([]);
   const [dateFrom, setDateFrom] = useState(new Date().getFullYear() + '-01-01');
   const [dateTo, setDateTo] = useState(todayStr());
@@ -55,13 +56,13 @@ export default function SupplierStatementPage() {
     <div className="space-y-4">
       <h1 className="text-xl font-bold text-gray-800">كشف حساب مورد</h1>
       <div className="flex gap-3 flex-wrap items-end">
-        <div className="min-w-[200px]">
+        {!fixedId && <div className="min-w-[200px]">
           <label className="form-label">المورد</label>
           <SearchableSelect className="erp-input" value={supplierId} onChange={e => setSupplierId(e.target.value)}>
             <option value="">— اختر المورد —</option>
             {suppliers.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
           </SearchableSelect>
-        </div>
+        </div>}
         <div><label className="form-label">من</label><DateInput className="erp-input" value={dateFrom} onChange={e => setDateFrom(e.target.value)} /></div>
         <div><label className="form-label">إلى</label><DateInput className="erp-input" value={dateTo} onChange={e => setDateTo(e.target.value)} /></div>
         {supplierId && <button onClick={handlePrint} className="erp-btn erp-btn-outline flex items-center gap-1"><MdPrint size={18} /> طباعة</button>}

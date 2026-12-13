@@ -56,6 +56,8 @@ const Customer = sequelize.define('Customer', {
   balance: { type: DataTypes.DECIMAL(12, 2), defaultValue: 0 },
   credit_limit: { type: DataTypes.DECIMAL(12, 2), defaultValue: 0 },
   sales_rep: { type: DataTypes.STRING(100), allowNull: true },
+  // set when the same party is also a supplier (see routes/parties.js): the id of that supplier record
+  supplier_id: { type: DataTypes.INTEGER, allowNull: true },
   is_active: { type: DataTypes.BOOLEAN, defaultValue: true },
 });
 
