@@ -304,7 +304,10 @@ router.put('/expenses/:id', async (req, res) => {
   try {
     const e = await Expense.findByPk(req.params.id);
     if (!e) return res.status(404).json({ error: 'غير موجود' });
-    const closedErr = await closedYearError(req.body.date || e.date);
+    // an amount sent must stay above zero, as on add (left out, it keeps the saved one)
+    if (req.body.amount !== undefined && rejectBadAmount(req, res)) return;
+    // both ends are locked: its saved date (moving it out of a closed year changes that year) and the new one
+    const closedErr = await closedYearError(e.date) || (req.body.date ? await closedYearError(req.body.date) : null);
     if (closedErr) return res.status(400).json({ error: closedErr });
     await e.update(clean(Expense, req.body));
     res.json(e);
@@ -341,7 +344,10 @@ router.put('/other-income/:id', async (req, res) => {
   try {
     const o = await OtherIncome.findByPk(req.params.id);
     if (!o) return res.status(404).json({ error: 'غير موجود' });
-    const closedErr = await closedYearError(req.body.date || o.date);
+    // an amount sent must stay above zero, as on add (left out, it keeps the saved one)
+    if (req.body.amount !== undefined && rejectBadAmount(req, res)) return;
+    // both ends are locked: its saved date (moving it out of a closed year changes that year) and the new one
+    const closedErr = await closedYearError(o.date) || (req.body.date ? await closedYearError(req.body.date) : null);
     if (closedErr) return res.status(400).json({ error: closedErr });
     await o.update(clean(OtherIncome, req.body));
     res.json(o);
