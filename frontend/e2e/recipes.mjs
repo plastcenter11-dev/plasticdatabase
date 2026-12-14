@@ -20,6 +20,7 @@ import { optionsRecipes } from './recipes.options.mjs';
 import { silentRecipes } from './recipes.silent.mjs';
 import { copyNoteRecipes } from './recipes.copynote.mjs';
 import { escapeRecipes } from './recipes.escape.mjs';
+import { correctionRecipes } from './recipes.correction.mjs';
 
 async function expectApi(c, url, predicate, what) {
   // the app may still be saving when the click returns: look again for a few seconds
@@ -132,5 +133,6 @@ export const recipes = [
   ...silentRecipes,
   ...copyNoteRecipes,
   ...escapeRecipes,
+  ...correctionRecipes,
   ...pageRecipes,
 ];

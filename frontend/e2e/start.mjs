@@ -77,6 +77,16 @@ try {
     await c.query(`DROP DATABASE IF EXISTS \`${DB}\``);
     await c.query(`CREATE DATABASE \`${DB}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci`);
   });
+  // E2E_SEED_SQL=<a mysqldump file>: start from a COPY of real data instead of an empty database, so the
+  // recipes run on top of the user's own records (the real database is never touched; the copy is dropped after)
+  if (process.env.E2E_SEED_SQL) {
+    const mysqlExe = process.env.MYSQL_EXE || 'mysql';
+    const load = spawnSync(mysqlExe, ['-h', env.DB_HOST || 'localhost', '-P', String(Number(env.DB_PORT) || 3306), '-u', env.DB_USER, DB], {
+      input: fs.readFileSync(process.env.E2E_SEED_SQL), env: { ...process.env, MYSQL_PWD: env.DB_PASS || '' }, maxBuffer: 1 << 30,
+    });
+    if (load.status !== 0) throw new Error('loading the copy failed: ' + String(load.stderr || load.error).slice(0, 500));
+    console.log(`loaded ${path.basename(process.env.E2E_SEED_SQL)} into ${DB}`);
+  }
 
   const backend = start('node', ['server.js'], { cwd: backendDir, env: { ...process.env, DB_NAME: DB, PORT: String(API_PORT) } });
   await waitForPort(API_PORT, 'the e2e backend', 600000); // creating ~40 tables on an empty database is slow here
