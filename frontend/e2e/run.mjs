@@ -99,10 +99,14 @@ async function seed() {
 }
 
 const results = [];
-const browser = await puppeteer.launch({
+const launch = () => puppeteer.launch({
   executablePath: findChrome(), headless: !process.env.HEADED,
   args: ['--no-sandbox', '--window-size=1500,1000'], defaultViewport: { width: 1500, height: 1000 },
 });
+let browser = await launch();
+// On this PC the background Edge sometimes closes by itself about 20 minutes into a run (seen 2026-12-14, twice,
+// never when the same recipes run alone). That is the browser, not the app: start a new one and run the recipe again (up to twice).
+const browserGone = (e) => !browser.connected || /Target closed|detached Frame|Connection closed|Session closed|browser has disconnected/i.test(String(e?.message || e));
 
 try {
   const seeded = await seed();
@@ -112,31 +116,45 @@ try {
 
   for (const recipe of recipes) {
     if (only.length && !only.some(o => recipe.name.includes(o))) continue;
-    const page = await browser.newPage();
-    await page.evaluateOnNewDocument((token, user) => {
-      sessionStorage.setItem('token', token);
-      sessionStorage.setItem('user', JSON.stringify(user));
-    }, token, adminUser);
-    page.on('dialog', (dialog) => dialog.accept());
-    const w = watch(page);
-    const started = Date.now();
-    try {
-      await recipe.run({ page, browser, base: BASE_URL, apiUrl: API_URL, api, w, ...seeded });
-      if (w.pageErrors.length) throw new Error(`page error: ${w.pageErrors.join(' | ')}`);
-      results.push({ name: recipe.name, ok: true, ms: Date.now() - started });
-      console.log(`  ok   ${recipe.name} (${((Date.now() - started) / 1000).toFixed(1)}s)`);
-    } catch (e) {
-      const shot = path.join(artifacts, `${recipe.name.replace(/[^\w\u0600-\u06FF]+/g, '_')}.png`);
-      try { await page.screenshot({ path: shot }); } catch { /* page already gone */ }
-      if (w.failed.length) e.message += ' | failed requests: ' + w.failed.slice(0, 5).join(' | ');
-      results.push({ name: recipe.name, ok: false, error: e.message });
-      console.log(`  FAIL ${recipe.name}\n       ${e.message}\n       screenshot: ${shot}`);
-    } finally {
-      await page.close();
+    for (let attempt = 1; ; attempt++) {
+      let page;
+      try { page = await browser.newPage(); } catch (e) {
+        if (attempt <= 2 && browserGone(e)) { await browser.close().catch(() => {}); browser = await launch(); continue; }
+        throw e;
+      }
+      await page.evaluateOnNewDocument((token, user) => {
+        sessionStorage.setItem('token', token);
+        sessionStorage.setItem('user', JSON.stringify(user));
+      }, token, adminUser);
+      page.on('dialog', (dialog) => dialog.accept());
+      const w = watch(page);
+      const started = Date.now();
+      try {
+        await recipe.run({ page, browser, base: BASE_URL, apiUrl: API_URL, api, w, ...seeded });
+        if (w.pageErrors.length) throw new Error(`page error: ${w.pageErrors.join(' | ')}`);
+        results.push({ name: recipe.name, ok: true, ms: Date.now() - started });
+        console.log(`  ok   ${recipe.name} (${((Date.now() - started) / 1000).toFixed(1)}s)${attempt > 1 ? ' (after the browser restarted)' : ''}`);
+        break;
+      } catch (e) {
+        if (attempt <= 2 && browserGone(e)) {
+          console.log(`  ..   ${recipe.name}: the browser closed by itself (${String(e.message).slice(0, 60)}) - restarting it and running the recipe again`);
+          await browser.close().catch(() => {});
+          browser = await launch();
+          continue;
+        }
+        const shot = path.join(artifacts, `${recipe.name.replace(/[^\w\u0600-\u06FF]+/g, '_')}.png`);
+        try { await page.screenshot({ path: shot }); } catch { /* page already gone */ }
+        if (w.failed.length) e.message += ' | failed requests: ' + w.failed.slice(0, 5).join(' | ');
+        results.push({ name: recipe.name, ok: false, error: e.message });
+        console.log(`  FAIL ${recipe.name}\n       ${e.message}\n       screenshot: ${shot}`);
+        break;
+      } finally {
+        await page.close().catch(() => {});
+      }
     }
   }
 } finally {
-  await browser.close();
+  await browser.close().catch(() => {});
 }
 
 const failed = results.filter(r => !r.ok);

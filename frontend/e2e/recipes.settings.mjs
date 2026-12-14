@@ -113,8 +113,9 @@ export const settingsRecipes = [
         await clickText(page, 'تسجيل الدخول');
         await sleep(1500);
       };
-      const context = await c.browser.createBrowserContext();
-      const page = await context.newPage();
+      // a new tab starts signed out (the app keeps the session per tab, in sessionStorage). Not a separate browser
+      // context: closing one sometimes brought the whole Edge down on this PC (2026-12-14).
+      const page = await c.browser.newPage();
       try {
         await signIn('old-pass-1');
         await goto(page, c.base, '/settings/change-password');
@@ -137,7 +138,7 @@ export const settingsRecipes = [
         if (await login(c, username, 'third-pass-3') === 200) throw new Error('a wrong current password still changed the password');
         if (await login(c, username, 'new-pass-2') !== 200) throw new Error('the password changed although the current one was wrong');
       } finally {
-        await context.close();
+        await page.close().catch(() => {});
       }
     },
   },

@@ -15,7 +15,8 @@ beforeAll(async () => { await syncDb(); });
 afterAll(async () => { await sequelize.close(); });
 beforeEach(async () => { await truncateAll(); warehouse = await makeWarehouse(); });
 
-const daysAgo = (n) => new Date(Date.now() - n * 86400000).toLocaleDateString('en-CA'); // local clock, like the server's today
+// n calendar days before today on this computer's clock (not n x 24 hours: across a summer-time change that lands on the wrong day near midnight)
+const daysAgo = (n) => { const d = new Date(); d.setDate(d.getDate() - n); return d.toLocaleDateString('en-CA'); };
 const invoice = (customer, date, total, status = 'posted') => SalesInvoice.create({
   invoice_no: `SI-${Date.now()}-${Math.random()}`, date, status, customer_id: customer.id, warehouse_id: warehouse.id, subtotal: total, total, paid: 0, remaining: total,
 });

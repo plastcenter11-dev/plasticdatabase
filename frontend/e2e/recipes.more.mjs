@@ -75,8 +75,9 @@ export const moreRecipes = [
       if (!users.some(u => u.username === username)) {
         await c.api('POST', '/users', { username, password: 'e2e-pass-1', role: 'user', permissions: { cash_receipts: ['view'] } });
       }
-      const context = await c.browser.createBrowserContext();
-      const page = await context.newPage();
+      // a new tab starts signed out (the app keeps the session per tab, in sessionStorage). Not a separate browser
+      // context: closing one sometimes brought the whole Edge down on this PC (2026-12-14).
+      const page = await c.browser.newPage();
       page.on('dialog', d => d.accept());
       try {
         await page.goto(c.base + '/login', { waitUntil: 'networkidle0' });
@@ -98,7 +99,7 @@ export const moreRecipes = [
         const inv = await fetch(c.apiUrl + '/api/sales-invoices', { headers: { Authorization: 'Bearer ' + token } });
         if (inv.status !== 403) throw new Error(`GET /sales-invoices answered ${inv.status}, expected 403`);
       } finally {
-        await context.close();
+        await page.close().catch(() => {});
       }
     },
   },

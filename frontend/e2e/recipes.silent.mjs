@@ -3,7 +3,8 @@
 import { goto, sleep, eventually, isoDate } from './lib.mjs';
 import { setInput, wait } from './recipes.lists.mjs';
 
-const daysAgo = (n) => new Date(Date.now() - n * 86400000).toLocaleDateString('en-CA'); // local clock, like the app
+// n calendar days before today on this computer's clock (not n x 24 hours: across a summer-time change that lands on the wrong day near midnight)
+const daysAgo = (n) => { const d = new Date(); d.setDate(d.getDate() - n); return d.toLocaleDateString('en-CA'); };
 
 const rows = async (page) => (await page.evaluate(() => [...document.querySelectorAll('tbody tr')]
   .filter(r => r.querySelectorAll('td').length > 3)
