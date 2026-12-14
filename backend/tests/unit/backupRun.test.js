@@ -4,7 +4,7 @@
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { isLocalHost, dumpArgs, withRetry } = require('../../utils/backupRun');
+const { isLocalHost, dumpArgs, connectArgs, withRetry } = require('../../utils/backupRun');
 const { backupStatus } = require('../../utils/backupStatus');
 
 describe('dumpArgs', () => {
@@ -26,6 +26,20 @@ describe('dumpArgs', () => {
     const a = dumpArgs({ ...base, host: 'localhost' });
     expect(a).toEqual(expect.arrayContaining(['--single-transaction', '--routines', '--triggers']));
     expect(a[a.length - 1]).toBe('db');
+  });
+  test('DB_PORT, when set, is passed on (the program connects on it); not set, nothing is added', () => {
+    const old = process.env.DB_PORT;
+    try {
+      process.env.DB_PORT = '3399';
+      expect(dumpArgs({ ...base, host: 'localhost' })).toContain('--port=3399');
+      expect(connectArgs('localhost')).toContain('--port=3399');
+      delete process.env.DB_PORT;
+      expect(dumpArgs({ ...base, host: 'localhost' }).some(x => x.startsWith('--port'))).toBe(false);
+      process.env.DB_PORT = '';
+      expect(connectArgs('localhost').some(x => x.startsWith('--port'))).toBe(false);
+    } finally {
+      if (old === undefined) delete process.env.DB_PORT; else process.env.DB_PORT = old;
+    }
   });
 });
 

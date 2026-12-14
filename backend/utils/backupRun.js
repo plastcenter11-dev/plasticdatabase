@@ -14,7 +14,10 @@ const isLocalHost = (host) => ['', 'localhost', '127.0.0.1', '::1'].includes(Str
 // client may ask for the server's public key to encrypt it: without that second option the backup failed whenever
 // it ran before anything else had signed in since MySQL started. A database on another machine keeps the default
 // (TLS when the server offers it).
-const connectArgs = (host) => (isLocalHost(host) ? ['--ssl-mode=DISABLED', '--get-server-public-key'] : []);
+// DB_PORT (when set) goes to mysqldump / mysql too: the program itself connects on it (config/database.js), so a
+// backup or restore without it would fail, or reach another server, on a machine where MySQL is not on 3306
+const portArgs = (port = process.env.DB_PORT) => (Number(port) > 0 ? [`--port=${Number(port)}`] : []);
+const connectArgs = (host, port) => [...portArgs(port), ...(isLocalHost(host) ? ['--ssl-mode=DISABLED', '--get-server-public-key'] : [])];
 
 // mysqldump arguments
 function dumpArgs({ host, user, password, database }) {

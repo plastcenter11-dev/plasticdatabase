@@ -22,7 +22,7 @@ function bin(exe) {
   const hit = dirs.map(d => path.join(d, exe)).find(p => fs.existsSync(p));
   return hit || exe;
 }
-const auth = [`--host=${DB_HOST}`, `--user=${DB_USER}`, `--password=${DB_PASS}`];
+const auth = [`--host=${DB_HOST}`, `--user=${DB_USER}`, `--password=${DB_PASS}`, ...(Number(process.env.DB_PORT) > 0 ? [`--port=${Number(process.env.DB_PORT)}`] : [])];
 
 function dumpLive() {
   const r = spawnSync(bin('mysqldump.exe'), [...auth, '--single-transaction', '--routines', '--triggers', DB_NAME], { encoding: 'utf8', maxBuffer: 1 << 30 });
