@@ -1,6 +1,7 @@
 import axios from 'axios';
-import { sessionGet, sessionClear } from '../utils/session';
+import { sessionGet, sessionClear, sessionSetToken } from '../utils/session';
 import { createSingleFlight, requestKey } from '../utils/singleFlight';
+import { wantsInPlaceSignIn, reauth } from '../utils/reauth';
 
 const api = axios.create({ baseURL: '/api' });
 
@@ -16,9 +17,19 @@ api.interceptors.request.use(config => {
 });
 
 api.interceptors.response.use(
-  res => res,
-  err => {
+  res => {
+    // the server renews a session that is being used (see middleware/auth.js)
+    const fresh = res.headers?.['x-refreshed-token'];
+    if (fresh) sessionSetToken(fresh);
+    return res;
+  },
+  async err => {
     if (err.response?.status === 401) {
+      // a form window is open: ask for the password right here and send the refused request again, so what was typed stays
+      if (wantsInPlaceSignIn(err) && await reauth.ask()) {
+        err.config._reauthTried = true;
+        return api.request(err.config);
+      }
       sessionClear();
       window.location.href = '/login';
     }

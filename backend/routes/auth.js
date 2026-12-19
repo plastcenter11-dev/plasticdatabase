@@ -40,7 +40,7 @@ router.post('/login', async (req, res) => {
     }
     loginGuard.recordSuccess(req.ip, username);
     await logLogin('login', { username: user.username, user_id: user.id }, req);
-    const token = jwt.sign({ id: user.id, username: user.username, role: user.role }, process.env.JWT_SECRET, { expiresIn: TOKEN_LIFETIME });
+    const token = jwt.sign({ id: user.id, username: user.username, role: user.role, auth_at: Math.floor(Date.now() / 1000) }, process.env.JWT_SECRET, { expiresIn: TOKEN_LIFETIME });
     res.json({ user: { id: user.id, username: user.username, role: user.role, permissions: user.permissions }, token });
   } catch (err) { res.status(errorStatus(err)).json({ error: describeError(err) }); }
 });

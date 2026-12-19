@@ -10,6 +10,19 @@ const BULK_DELETE_RE = /bulk-delete/;
 // correcting the date / prices of a posted invoice is its own permission, not part of "edit"
 const CORRECT_RE = /(?:^|\/)correct(?:\/|$)/;
 
+// A session that is being used does not run out under the person's hands: when less than half of the token's life is
+// left, the response carries a fresh token (X-Refreshed-Token) that the screens keep. It stops at an absolute limit
+// since the real sign-in (SESSION_MAX_HOURS, 168 = a week), after which a new sign-in is needed.
+const SESSION_MAX_SECONDS = (Number(process.env.SESSION_MAX_HOURS) || 168) * 3600;
+function refreshedToken(decoded, user, nowSec = Math.floor(Date.now() / 1000)) {
+  if (!decoded.exp || !decoded.iat) return null;
+  const life = decoded.exp - decoded.iat;
+  if (life <= 0 || decoded.exp - nowSec > life / 2) return null;
+  const signedInAt = decoded.auth_at || decoded.iat;
+  if (nowSec - signedInAt > SESSION_MAX_SECONDS) return null;
+  return jwt.sign({ id: user.id, username: user.username, role: user.role, auth_at: signedInAt }, process.env.JWT_SECRET, { expiresIn: life });
+}
+
 async function auth(req, res, next) {
   const token = req.header('Authorization')?.replace('Bearer ', '');
   if (!token) return res.status(401).json({ error: 'غير مصرح' });
@@ -25,6 +38,8 @@ async function auth(req, res, next) {
       return res.status(401).json({ error: 'انتهت الجلسة، سجّل الدخول من جديد' });
     }
     req.user = { id: user.id, username: user.username, role: user.role, permissions: user.permissions || {} };
+    const fresh = refreshedToken(decoded, user);
+    if (fresh) res.set('X-Refreshed-Token', fresh);
     // a user who may not see closed financial years never receives their rows (see utils/closedView.js)
     await applyClosedView(req, res);
   } catch (err) {
@@ -113,4 +128,4 @@ function requireModuleByPath(pathModuleMap) {
   };
 }
 
-module.exports = { auth, adminOnly, adminPower, hasAdminPower, ADMIN_POWERS, requireModule, requireView, requireModuleByPath, hasPermission };
+module.exports = { refreshedToken, auth, adminOnly, adminPower, hasAdminPower, ADMIN_POWERS, requireModule, requireView, requireModuleByPath, hasPermission };

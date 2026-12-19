@@ -15,6 +15,9 @@ export function sessionSave(token, user) {
   safe(() => { sessionStorage.setItem('token', token); sessionStorage.setItem('user', JSON.stringify(user)); });
 }
 
+// a renewed token (the server sends one while the session is in use); the user stays as it was
+export function sessionSetToken(token) { safe(() => sessionStorage.setItem('token', token)); }
+
 export function sessionClear() {
   for (const key of ['token', 'user']) { safe(() => sessionStorage.removeItem(key)); safe(() => localStorage.removeItem(key)); }
 }
