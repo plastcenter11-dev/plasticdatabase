@@ -31,7 +31,10 @@ function readEnv(file) {
   }
   return out;
 }
-const env = readEnv(path.join(backendDir, '.env'));
+// DB_HOST / DB_PORT / DB_USER / DB_PASS set in the shell win over backend/.env (as they do for the backend itself), so the
+// run can be pointed at a separate throw-away MySQL instead of the server that holds the working database
+const fromShell = Object.fromEntries(['DB_HOST', 'DB_PORT', 'DB_USER', 'DB_PASS'].filter(k => k in process.env).map(k => [k, process.env[k]]));
+const env = { ...readEnv(path.join(backendDir, '.env')), ...fromShell };
 
 if (!/e2e/.test(DB)) throw new Error('refusing to use a database that is not clearly a scratch one');
 
