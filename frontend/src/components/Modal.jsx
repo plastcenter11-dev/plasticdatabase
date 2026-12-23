@@ -1,10 +1,13 @@
 import { useEffect, useRef } from 'react';
+import { recordVersions } from '../utils/recordVersions';
 
 // Every entry screen. Once the user changes anything in it the card is marked `data-dirty`, and closing it
 // (the × or a «إلغاء» button, see utils/unsavedGuard.js) or leaving the page then asks first. A custom
 // "userchange" event is how the searchable lists report a choice made with the mouse.
 export default function Modal({ title, onClose, children, width = 'max-w-lg', zIndex = 50 }) {
   const card = useRef(null);
+  // the versions of the records as they were when this window opened (a save sends them, see utils/recordVersions.js)
+  useEffect(() => { const id = recordVersions.openWindow(); return () => recordVersions.closeWindow(id); }, []);
   useEffect(() => {
     const el = card.current;
     if (!el) return undefined;

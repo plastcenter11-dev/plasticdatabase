@@ -18,7 +18,7 @@ const BAD_TOKEN = 'expired.invalid.token';
 const dialogText = (page) => page.evaluate(() => document.querySelector('[data-reauth]')?.innerText.replace(/\s+/g, ' ') || null);
 
 // a new admin with a known password; returns { user, token } the way the sign-in screen gets them
-async function makeAdmin(c) {
+export async function makeAdmin(c) {
   const username = 'e2e_session_' + Date.now().toString().slice(-7);
   const created = await c.api('POST', '/users', { username, password: PASSWORD, role: 'admin' });
   const r = await fetch(`${c.apiUrl}/api/auth/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username, password: PASSWORD }) });
@@ -37,7 +37,8 @@ export const sessionRecipes = [
       const who = await makeAdmin(c);
       try {
         const invoicesOf = async () => (await c.api('GET', '/sales-invoices')).rows || (await c.api('GET', '/sales-invoices'));
-        const before = (await invoicesOf()).filter(i => i.customer_id === c.customer.id).length;
+        // counted over every invoice: with other «E2E عميل…» customers around, the first match may not be c.customer
+        const before = (await invoicesOf()).length;
 
         await goto(c.page, c.base, '/sales-invoices');
         await actAs(c.page, who);
@@ -69,7 +70,7 @@ export const sessionRecipes = [
         await box.type(PASSWORD, { delay: 5 });
         await clickText(c.page, 'متابعة', { within: '[data-reauth]' });
         await eventually(async () => !(await dialogText(c.page)), 'the window should close after the right password');
-        await eventually(async () => (await invoicesOf()).filter(i => i.customer_id === c.customer.id).length === before + 1, 'the invoice typed before the session ended should be saved after the password');
+        await eventually(async () => (await invoicesOf()).length === before + 1, 'the invoice typed before the session ended should be saved after the password');
         const path = await c.page.evaluate(() => location.pathname);
         if (path !== '/sales-invoices') throw new Error('the person ended up on ' + path);
       } finally {

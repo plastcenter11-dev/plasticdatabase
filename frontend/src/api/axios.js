@@ -2,6 +2,7 @@ import axios from 'axios';
 import { sessionGet, sessionClear, sessionSetToken } from '../utils/session';
 import { createSingleFlight, requestKey } from '../utils/singleFlight';
 import { wantsInPlaceSignIn, reauth } from '../utils/reauth';
+import { recordVersions, VERSION_HEADER } from '../utils/recordVersions';
 
 const api = axios.create({ baseURL: '/api' });
 
@@ -13,6 +14,9 @@ api.defaults.adapter = (config) => once(requestKey(config), () => baseAdapter(co
 api.interceptors.request.use(config => {
   const token = sessionGet('token');
   if (token) config.headers.Authorization = `Bearer ${token}`;
+  // an edit says which version of the record its form was opened on (the server refuses it if somebody changed it since)
+  const version = recordVersions.versionFor(config.method, config.url);
+  if (version) config.headers[VERSION_HEADER] = version;
   return config;
 });
 
@@ -21,6 +25,7 @@ api.interceptors.response.use(
     // the server renews a session that is being used (see middleware/auth.js)
     const fresh = res.headers?.['x-refreshed-token'];
     if (fresh) sessionSetToken(fresh);
+    recordVersions.noteResponse(res.config?.method, res.config?.url, res.data);
     return res;
   },
   async err => {

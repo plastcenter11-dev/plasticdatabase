@@ -19,6 +19,7 @@ if (process.env.TRUST_PROXY) app.set('trust proxy', /^[0-9]+$/.test(process.env.
 app.use(securityHeaders);
 app.use(cors(corsOptions()));
 app.use(express.json({ limit: '2mb' }));
+app.use('/api', require('./middleware/staleGuard').staleGuard);   // an edit of a record somebody else changed meanwhile is refused (409)
 
 // Routes
 app.use('/api/auth', require('./routes/auth'));

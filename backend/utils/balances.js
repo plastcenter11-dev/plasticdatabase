@@ -7,7 +7,8 @@
 async function bump(Model, id, delta, t) {
   const amount = Number(delta);
   if (!id || !Number.isFinite(amount) || amount === 0) return;
-  await Model.increment({ balance: amount }, { where: { id }, transaction: t });
+  // silent: moving a balance is not an edit of the record, so its updated time stays (middleware/staleGuard.js compares it)
+  await Model.increment({ balance: amount }, { where: { id }, transaction: t, silent: true });
 }
 
 // Taken BEFORE a document naming the party is inserted: the insert's foreign-key check holds a shared lock on

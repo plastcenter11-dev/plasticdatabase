@@ -50,6 +50,7 @@ function findChrome() {
 
 const secret = process.env.JWT_SECRET || readEnv(path.join(backendDir, '.env')).JWT_SECRET;
 if (!secret) throw new Error('JWT_SECRET not found in the environment or backend/.env');
+process.env.JWT_SECRET = secret; // recipes that sign their own tokens read it from here
 const token = jwt.sign({ id: 1, role: 'admin' }, secret, { expiresIn: '2h' });
 const adminUser = { id: 1, username: 'admin', role: 'admin', permissions: {} };
 
