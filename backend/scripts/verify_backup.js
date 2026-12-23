@@ -15,7 +15,7 @@ const { spawnSync } = require('child_process');
 
 const { DB_HOST, DB_USER, DB_PASS, DB_NAME } = process.env;
 const SCRATCH = 'plasticdb_restore_test';
-const BACKUP_DIR = path.join(__dirname, '..', '..', 'database');
+const BACKUP_DIR = process.env.PLASTICDB_BACKUP_DIR || path.join(__dirname, '..', '..', 'database');
 
 function bin(exe) {
   const dirs = ['C:/Program Files/MySQL/MySQL Server 8.0/bin', 'C:/Program Files/MySQL/MySQL Server 8.4/bin', 'C:/Program Files/MySQL/MySQL Server 5.7/bin', 'C:/xampp/mysql/bin'];
@@ -43,7 +43,7 @@ async function counts(conn, db) {
 }
 
 (async () => {
-  const conn = await mysql.createConnection({ host: DB_HOST, user: DB_USER, password: DB_PASS });
+  const conn = await mysql.createConnection({ host: DB_HOST, port: Number(process.env.DB_PORT) || 3306, user: DB_USER, password: DB_PASS });
   const problems = [];
   const reset = async () => { await conn.query(`DROP DATABASE IF EXISTS \`${SCRATCH}\``); await conn.query(`CREATE DATABASE \`${SCRATCH}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci`); };
   try {

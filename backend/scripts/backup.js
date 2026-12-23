@@ -15,7 +15,8 @@ const mysql = require('mysql2/promise');
 const { dumpArgs, withRetry } = require('../utils/backupRun');
 
 const KEEP_DAYS = 30;
-const BACKUP_DIR = path.join(__dirname, '..', '..', 'database');
+// PLASTICDB_BACKUP_DIR: only the tests set it, so a test run never writes into the project's real database/ folder
+const BACKUP_DIR = process.env.PLASTICDB_BACKUP_DIR || path.join(__dirname, '..', '..', 'database');
 const KEY_DIR = 'backup_copy_dir';
 const KEY_LAST = 'backup_copy_last';
 
@@ -53,7 +54,7 @@ function pruneOld(dir) {
 // the folder picked in the program, if any (the app's own database, read with a plain connection)
 async function readSettings() {
   const { DB_HOST, DB_USER, DB_PASS, DB_NAME } = process.env;
-  const conn = await mysql.createConnection({ host: DB_HOST, user: DB_USER, password: DB_PASS, database: DB_NAME });
+  const conn = await mysql.createConnection({ host: DB_HOST, port: Number(process.env.DB_PORT) || 3306, user: DB_USER, password: DB_PASS, database: DB_NAME });
   return {
     dir: async () => {
       const [rows] = await conn.query('SELECT `value` FROM `settings` WHERE `key` = ?', [KEY_DIR]);

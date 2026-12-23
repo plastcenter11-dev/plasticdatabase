@@ -13,7 +13,7 @@ const fs = require('fs');
 const path = require('path');
 
 const here = __dirname;
-const outDir = path.join(here, '..', '..', 'database');
+const outDir = process.env.PLASTICDB_BACKUP_DIR || path.join(here, '..', '..', 'database');
 fs.mkdirSync(outDir, { recursive: true });
 const run = (script, args = []) => spawnSync(process.execPath, [path.join(here, script), ...args], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
 

@@ -15,7 +15,7 @@ const r2 = (v) => Math.round(Number(v) * 100) / 100;
 
 (async () => {
   const { DB_HOST, DB_USER, DB_PASS, DB_NAME } = process.env;
-  const conn = await mysql.createConnection({ host: DB_HOST, user: DB_USER, password: DB_PASS, database: DB_NAME });
+  const conn = await mysql.createConnection({ host: DB_HOST, port: Number(process.env.DB_PORT) || 3306, user: DB_USER, password: DB_PASS, database: DB_NAME });
   const [invoices] = await conn.query('SELECT id, invoice_no, subtotal, tax_rate, tax_amount FROM sales_invoices WHERE delivery_note_id IS NOT NULL ORDER BY id');
   let changed = 0;
   for (const inv of invoices) {
