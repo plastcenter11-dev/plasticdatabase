@@ -1,3 +1,16 @@
+// First thing, before anything else is loaded: after some restarts of the computer the start hangs with nothing in
+// app.log (3 times in December 2026). logs/start.log shows whether the program ran at all and how long it took to be
+// ready. Its own file on purpose: the watchdog judges a hung start by app.log not growing.
+function noteStart(what) {
+  try {
+    const fs = require('fs');
+    const dir = require('path').join(__dirname, '..', 'logs');
+    fs.mkdirSync(dir, { recursive: true });
+    fs.appendFileSync(require('path').join(dir, 'start.log'), `${new Date().toLocaleString('sv-SE')} ${what} (process ${process.pid})\n`);
+  } catch { /* a note that cannot be written must never stop the server */ }
+}
+noteStart('starting');
+
 require('dotenv').config();
 const bcrypt = require('bcryptjs');
 const crypto = require('crypto');
@@ -53,7 +66,7 @@ async function start() {
         : `Admin user created. Initial password (shown once, change it after signing in): ${initial}`);
     }
 
-    app.listen(PORT, () => console.log(`Server running on port ${PORT}`));
+    app.listen(PORT, () => { console.log(`Server running on port ${PORT}`); noteStart('ready'); });
   } catch (err) {
     console.error('Failed to start:', err.message);
     process.exit(1); // the scheduled task starts it again a minute later
