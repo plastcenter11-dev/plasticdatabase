@@ -75,6 +75,11 @@ Step '2/6 Backup (a failed backup stops the update)'
 $node = (Get-Command node).Source
 Native { & $node (Join-Path $backend 'scripts\backup.js') }; if ($LASTEXITCODE) { throw 'The backup failed: nothing was changed.' }
 
+# Where a failed update goes back to: the version the running program was built from. It is not always the commit in
+# the code folder: an update cut off after taking the new code (a power cut) leaves the folder ahead of the program.
+$back = $before
+if ($built) { Native { & git.exe -C $root cat-file -e "$built^{commit}" }; if (-not $LASTEXITCODE) { $back = $built } }
+
 # From here on the server may be down: whatever fails, the catch below starts it again.
 New-Item -ItemType Directory -Force (Split-Path $lockFile) | Out-Null
 Set-Content -Path $lockFile -Value (Get-Date -Format s) -Encoding ascii
@@ -101,9 +106,9 @@ catch {
   Write-Host "`nFAILED: $($_.Exception.Message)`nPutting the previous version back..." -ForegroundColor Red
   # nothing here may keep the server from being started again
   try { Stop-Server } catch { Write-Host $_.Exception.Message -ForegroundColor Red }
-  try { Run-Git reset --hard $before; Build-All } catch { Write-Host $_.Exception.Message -ForegroundColor Red }
+  try { Run-Git reset --hard $back; Build-All } catch { Write-Host $_.Exception.Message -ForegroundColor Red }
   Start-ScheduledTask -TaskName $taskName
-  if (Wait-Server) { Write-Host "Back on $before and running." -ForegroundColor Yellow } else { Write-Host 'The old version did not start either: read logs\app.log and restore the backup if needed.' -ForegroundColor Red }
+  if (Wait-Server) { Write-Host "Back on $back and running." -ForegroundColor Yellow } else { Write-Host 'The old version did not start either: read logs\app.log and restore the backup if needed.' -ForegroundColor Red }
   Remove-Item $lockFile -Force -ErrorAction SilentlyContinue
   exit 1
 }
