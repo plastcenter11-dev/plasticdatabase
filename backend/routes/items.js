@@ -4,7 +4,6 @@ const {
   Item, Category, ItemType, Stock,
   SalesInvoiceItem, PurchaseInvoiceItem, SalesReturnItem, PurchaseReturnItem,
   DeliveryNoteItem, StockMovement, WarehouseTransferItem, ItemAssemblyComponent, ItemAssembly,
-  SalesOrderItem,
 } = require('../models');
 const { Op } = require('sequelize');
 
@@ -97,7 +96,6 @@ router.delete('/:id', async (req, res) => {
       WarehouseTransferItem.count({ where: { item_id: item.id } }),
       ItemAssemblyComponent.count({ where: { item_id: item.id } }),
       ItemAssembly.count({ where: { assembled_item_id: item.id } }),
-      SalesOrderItem.count({ where: { item_id: item.id } }),
     ]);
     if (usageChecks.some(c => c > 0)) {
       return res.status(400).json({ error: 'لا يمكن حذف هذا الصنف لأن له حركات أو فواتير مسجلة - يمكنك إخفاؤه بدلاً من حذفه إن أردت' });

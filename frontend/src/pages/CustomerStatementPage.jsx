@@ -1,24 +1,22 @@
 import { useState, useEffect } from 'react';
-import { MdSearch, MdPrint } from 'react-icons/md';
+import { MdPrint } from 'react-icons/md';
 import api from '../api/axios';
-import SearchableSelect from '../components/SearchableSelect';
 import { todayStr } from '../utils/today';
 import { html, printPage } from '../utils/printPage';
 import DateInput from '../components/DateInput';
 import { fmtDate } from '../utils/dates';
 import { money } from '../utils/money';
 
-// fixedId: opened from the combined «كشف حساب» screen, which has already picked the account (no picker here then)
-export default function CustomerStatementPage({ fixedId = '' } = {}) {
+// shown inside the «كشف حساب» screen, which has already picked the account
+export default function CustomerStatementPage({ fixedId }) {
   const [customers, setCustomers] = useState([]);
-  const [customerId, setCustomerId] = useState(fixedId ? String(fixedId) : '');
+  const customerId = String(fixedId);
   const [movements, setMovements] = useState([]);
   const [dateFrom, setDateFrom] = useState(new Date().getFullYear() + '-01-01');
   const [dateTo, setDateTo] = useState(todayStr());
   useEffect(() => { api.get('/customers').then(r => setCustomers(r.data)).catch(() => {}); }, []);
 
   useEffect(() => {
-    if (!customerId) { setMovements([]); return; }
     api.get(`/customers/${customerId}/statement`, { params: { from: dateFrom, to: dateTo } }).then(r => setMovements(r.data)).catch(() => setMovements([]));
   }, [customerId, dateFrom, dateTo]);
 
@@ -56,85 +54,74 @@ export default function CustomerStatementPage({ fixedId = '' } = {}) {
     <div className="space-y-4">
       <h1 className="text-xl font-bold text-gray-800">كشف حساب عميل</h1>
       <div className="flex gap-3 flex-wrap items-end">
-        {!fixedId && <div className="min-w-[200px]">
-          <label className="form-label">العميل</label>
-          <SearchableSelect className="erp-input" value={customerId} onChange={e => setCustomerId(e.target.value)}>
-            <option value="">— اختر العميل —</option>
-            {customers.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
-          </SearchableSelect>
-        </div>}
         <div><label className="form-label">من</label><DateInput className="erp-input" value={dateFrom} onChange={e => setDateFrom(e.target.value)} /></div>
         <div><label className="form-label">إلى</label><DateInput className="erp-input" value={dateTo} onChange={e => setDateTo(e.target.value)} /></div>
-        {customerId && <button onClick={handlePrint} className="erp-btn erp-btn-outline flex items-center gap-1"><MdPrint size={18} /> طباعة</button>}
+        <button onClick={handlePrint} className="erp-btn erp-btn-outline flex items-center gap-1"><MdPrint size={18} /> طباعة</button>
       </div>
 
-      {!customerId && <div className="text-center py-16 text-gray-400"><MdSearch size={48} className="mx-auto mb-2 opacity-50" /><p>اختر عميل لعرض كشف الحساب</p></div>}
-
-      {customerId && (
-        <div className="bg-white rounded-xl shadow-sm overflow-x-auto">
-          <table className="erp-table">
-            <thead><tr><th>التاريخ</th><th>البيان</th><th>مدين (عليه)</th><th>دائن (له)</th><th>رصيد مدين</th><th>رصيد دائن</th></tr></thead>
-            <tbody>
-              {rows.length === 0 && <tr><td colSpan={6} className="text-center py-8 text-gray-400">لا توجد حركات</td></tr>}
-              {rows.map((r, i) => (
-                <tr key={i}>
-                  <td className="whitespace-nowrap">{fmtDate(r.date)}</td>
-                  <td>
-                    <div className="flex flex-col gap-1">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <span className={`font-medium ${typeColor(r.type)}`}>{r.type}</span> <span className="font-mono text-sm text-gray-600">{r.reference}</span>
-                        {r.check_status && (
-                          <span className={`badge text-xs ${r.check_status === 'bounced' ? 'badge-red' : r.check_status === 'collected' ? 'badge-green' : 'badge-yellow'}`}>
-                            {r.check_status === 'bounced' ? 'مرتد' : r.check_status === 'collected' ? 'تم التحصيل' : 'قيد الانتظار'}
-                          </span>
-                        )}
-                      </div>
-                      {r.check_due_date && (
-                        <div className="text-xs text-gray-500">تاريخ الاستحقاق: {r.check_due_date}</div>
-                      )}
-                      {r.check_bounced_date && (
-                        <div className="text-xs text-red-500">تاريخ الارتداد: {r.check_bounced_date}</div>
-                      )}
-                      {r.items?.length > 0 && (
-                        <div className="text-xs text-gray-500 pr-2 border-r-2 border-blue-200 space-y-0.5 mt-0.5">
-                          {r.items.map((it, j) => {
-                            const wt = Number(it.weight || 0);
-                            const unit = wt > 0 ? `${wt.toLocaleString()} كجم` : `${Number(it.quantity).toLocaleString()} عدد`;
-                            const lineTotal = Number(it.total) || (wt > 0 ? wt * Number(it.price || 0) : Number(it.quantity || 0) * Number(it.price || 0));
-                            return (
-                              <div key={j}>{it.Item?.name || it.item_id} — {unit} × {money(it.price)} = <span className="text-gray-700 font-medium">{lineTotal.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ج.م</span></div>
-                            );
-                          })}
-                          {(r.discount > 0 || r.tax_amount > 0) && (
-                            <div className="flex gap-3 pt-0.5 border-t border-gray-200 flex-wrap">
-                              {r.discount > 0 && <span className="text-red-500">خصم: {Number(r.discount).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ج.م</span>}
-                              {r.tax_amount > 0 && <span className="text-green-600">ضريبة ({r.tax_rate}%): {money(r.tax_amount)} ج.م</span>}
-                              <span className="font-bold text-gray-800">الإجمالي: {Number(r.debit || r.credit).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ج.م</span>
-                            </div>
-                          )}
-                        </div>
+      <div className="bg-white rounded-xl shadow-sm overflow-x-auto">
+        <table className="erp-table">
+          <thead><tr><th>التاريخ</th><th>البيان</th><th>مدين (عليه)</th><th>دائن (له)</th><th>رصيد مدين</th><th>رصيد دائن</th></tr></thead>
+          <tbody>
+            {rows.length === 0 && <tr><td colSpan={6} className="text-center py-8 text-gray-400">لا توجد حركات</td></tr>}
+            {rows.map((r, i) => (
+              <tr key={i}>
+                <td className="whitespace-nowrap">{fmtDate(r.date)}</td>
+                <td>
+                  <div className="flex flex-col gap-1">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className={`font-medium ${typeColor(r.type)}`}>{r.type}</span> <span className="font-mono text-sm text-gray-600">{r.reference}</span>
+                      {r.check_status && (
+                        <span className={`badge text-xs ${r.check_status === 'bounced' ? 'badge-red' : r.check_status === 'collected' ? 'badge-green' : 'badge-yellow'}`}>
+                          {r.check_status === 'bounced' ? 'مرتد' : r.check_status === 'collected' ? 'تم التحصيل' : 'قيد الانتظار'}
+                        </span>
                       )}
                     </div>
-                  </td>
-                  <td className={r.debit ? 'text-red-600 font-medium' : ''}>{r.debit ? money(r.debit) : ''}</td>
-                  <td className={r.credit ? 'text-green-600 font-medium' : ''}>{r.credit ? money(r.credit) : ''}</td>
-                  <td className="font-bold">{fmt(balSplit(r.balance).debit)}</td>
-                  <td className="font-bold">{fmt(balSplit(r.balance).credit)}</td>
-                </tr>
-              ))}
-            </tbody>
-            {rows.length > 0 && (
-              <tfoot><tr className="bg-gray-100 font-bold">
-                <td colSpan={2}>الرصيد النهائي</td>
-                <td className="text-red-600">{rows.reduce((s, r) => s + Number(r.debit), 0).toLocaleString()}</td>
-                <td className="text-green-600">{rows.reduce((s, r) => s + Number(r.credit), 0).toLocaleString()}</td>
-                <td className="text-primary text-lg">{fmt(balSplit(rows[rows.length-1].balance).debit)}</td>
-                <td className="text-primary text-lg">{fmt(balSplit(rows[rows.length-1].balance).credit)}</td>
-              </tr></tfoot>
-            )}
-          </table>
-        </div>
-      )}
+                    {r.check_due_date && (
+                      <div className="text-xs text-gray-500">تاريخ الاستحقاق: {r.check_due_date}</div>
+                    )}
+                    {r.check_bounced_date && (
+                      <div className="text-xs text-red-500">تاريخ الارتداد: {r.check_bounced_date}</div>
+                    )}
+                    {r.items?.length > 0 && (
+                      <div className="text-xs text-gray-500 pr-2 border-r-2 border-blue-200 space-y-0.5 mt-0.5">
+                        {r.items.map((it, j) => {
+                          const wt = Number(it.weight || 0);
+                          const unit = wt > 0 ? `${wt.toLocaleString()} كجم` : `${Number(it.quantity).toLocaleString()} عدد`;
+                          const lineTotal = Number(it.total) || (wt > 0 ? wt * Number(it.price || 0) : Number(it.quantity || 0) * Number(it.price || 0));
+                          return (
+                            <div key={j}>{it.Item?.name || it.item_id} — {unit} × {money(it.price)} = <span className="text-gray-700 font-medium">{lineTotal.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ج.م</span></div>
+                          );
+                        })}
+                        {(r.discount > 0 || r.tax_amount > 0) && (
+                          <div className="flex gap-3 pt-0.5 border-t border-gray-200 flex-wrap">
+                            {r.discount > 0 && <span className="text-red-500">خصم: {Number(r.discount).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ج.م</span>}
+                            {r.tax_amount > 0 && <span className="text-green-600">ضريبة ({r.tax_rate}%): {money(r.tax_amount)} ج.م</span>}
+                            <span className="font-bold text-gray-800">الإجمالي: {Number(r.debit || r.credit).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ج.م</span>
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                </td>
+                <td className={r.debit ? 'text-red-600 font-medium' : ''}>{r.debit ? money(r.debit) : ''}</td>
+                <td className={r.credit ? 'text-green-600 font-medium' : ''}>{r.credit ? money(r.credit) : ''}</td>
+                <td className="font-bold">{fmt(balSplit(r.balance).debit)}</td>
+                <td className="font-bold">{fmt(balSplit(r.balance).credit)}</td>
+              </tr>
+            ))}
+          </tbody>
+          {rows.length > 0 && (
+            <tfoot><tr className="bg-gray-100 font-bold">
+              <td colSpan={2}>الرصيد النهائي</td>
+              <td className="text-red-600">{rows.reduce((s, r) => s + Number(r.debit), 0).toLocaleString()}</td>
+              <td className="text-green-600">{rows.reduce((s, r) => s + Number(r.credit), 0).toLocaleString()}</td>
+              <td className="text-primary text-lg">{fmt(balSplit(rows[rows.length-1].balance).debit)}</td>
+              <td className="text-primary text-lg">{fmt(balSplit(rows[rows.length-1].balance).credit)}</td>
+            </tr></tfoot>
+          )}
+        </table>
+      </div>
     </div>
   );
 }

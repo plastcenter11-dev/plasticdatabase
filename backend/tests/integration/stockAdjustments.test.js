@@ -82,3 +82,38 @@ describe('non-stock items in manual adjustments', () => {
     expect(Number(stock.weight)).toBe(5);
   });
 });
+
+// «جرد أول المدة» is filled from the balances at the moment it was opened, so it says what it saw.
+describe('a stock count made from a screen that may be out of date', () => {
+  const { Stock } = require('../../models');
+  const post = (extra) => request(app).post('/api/stock/adjustments').set(auth())
+    .send({ item_id: item.id, warehouse_id: warehouse.id, date: '2026-01-01', ...extra });
+  const balance = async () => {
+    const s = await Stock.findOne({ where: { item_id: item.id, warehouse_id: warehouse.id } });
+    return { quantity: Number(s.quantity), weight: Number(s.weight) };
+  };
+
+  beforeEach(async () => { await post({ movement_type: 'إضافة', quantity: 10, weight: 100 }); });
+
+  test('is saved when the balance is still what the screen saw', async () => {
+    const res = await post({ movement_type: 'تعديل جرد', quantity: 8, weight: 75.5, expected_quantity: 10, expected_weight: 100 });
+    expect(res.status).toBe(201);
+    expect(await balance()).toEqual({ quantity: 8, weight: 75.5 });
+  });
+
+  test('is refused, with the balance as it is now, when stock moved meanwhile', async () => {
+    await post({ movement_type: 'صرف', quantity: 3, weight: 30 });
+    const movements = await StockMovement.count();
+    const res = await post({ movement_type: 'تعديل جرد', quantity: 10, weight: 100, expected_quantity: 10, expected_weight: 100 });
+    expect(res.status).toBe(409);
+    expect(res.body).toMatchObject({ code: 'STOCK_CHANGED', quantity: 7, weight: 70 });
+    expect(await balance()).toEqual({ quantity: 7, weight: 70 });
+    expect(await StockMovement.count()).toBe(movements);
+  });
+
+  test('an item with no stock yet is expected at zero', async () => {
+    const other = await makeItem();
+    const res = await post({ item_id: other.id, movement_type: 'تعديل جرد', quantity: 1, weight: 9, expected_quantity: 0, expected_weight: 0 });
+    expect(res.status).toBe(201);
+  });
+});

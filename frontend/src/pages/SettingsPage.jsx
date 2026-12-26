@@ -82,7 +82,7 @@ export default function SettingsPage() {
       toast.success('تم التعديل');
       setEditingCat(null); setEditingType(null);
       loadLookups();
-    } catch { toast.error('خطأ في التعديل'); }
+    } catch (err) { toast.error(err.response?.data?.error || 'خطأ في التعديل'); }
   };
 
   const handleDelete = async (type, id) => {
@@ -91,7 +91,7 @@ export default function SettingsPage() {
       await api.delete(`/${type}/${id}`);
       toast.success('تم الحذف');
       loadLookups();
-    } catch { toast.error('خطأ في الحذف'); }
+    } catch (err) { toast.error(err.response?.data?.error || 'خطأ في الحذف'); }
   };
 
   const handleAdd = async (type, name, setName) => {
@@ -101,7 +101,7 @@ export default function SettingsPage() {
       toast.success('تمت الإضافة');
       setName('');
       loadLookups();
-    } catch { toast.error('خطأ في الإضافة'); }
+    } catch (err) { toast.error(err.response?.data?.error || 'خطأ في الإضافة'); }
   };
 
   useEffect(() => {
@@ -137,7 +137,7 @@ export default function SettingsPage() {
 
   const saveCompany = async () => {
     try { await api.put('/settings', company); toast.success('تم حفظ بيانات المنشأة'); }
-    catch { toast.error('خطأ في الحفظ'); }
+    catch (err) { toast.error(err.response?.data?.error || 'خطأ في الحفظ'); }
   };
 
   const savePassword = async () => {

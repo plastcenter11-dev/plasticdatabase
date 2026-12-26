@@ -73,6 +73,14 @@ router.post('/adjustments', async (req, res) => {
     if (!warehouse_id) { await t.rollback(); return res.status(400).json({ error: 'اختر المخزن' }); }
     const movement = await StockMovement.create(clean(StockMovement, req.body), { transaction: t });
     let stock = await lockStock(item_id, warehouse_id, t);
+    // «تعديل جرد» replaces the balance. A screen that was filled earlier says what it saw (expected_*): if the balance
+    // moved since (a sale, a purchase...), writing the old figures would erase that movement, so it is refused.
+    if (movement_type !== 'إضافة' && movement_type !== 'صرف'
+        && ((req.body.expected_quantity !== undefined && Number(req.body.expected_quantity) !== Number(stock.quantity))
+          || (req.body.expected_weight !== undefined && Number(req.body.expected_weight) !== Number(stock.weight)))) {
+      await t.rollback();
+      return res.status(409).json({ error: 'رصيد الصنف اتغيّر من وقت ما فتحت الشاشة', code: 'STOCK_CHANGED', quantity: Number(stock.quantity), weight: Number(stock.weight) });
+    }
     if (movement_type === 'إضافة') {
       await stock.update({ quantity: Number(stock.quantity) + Number(quantity), weight: Number(stock.weight) + Number(weight || 0) }, { transaction: t });
     } else if (movement_type === 'صرف') {

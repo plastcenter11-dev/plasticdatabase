@@ -50,11 +50,6 @@ async function auth(req, res, next) {
   return runWithUser({ user: req.user, ip: req.ip, method: req.method, path: (req.originalUrl || '').split('?')[0] }, next);
 }
 
-function adminOnly(req, res, next) {
-  if (req.user?.role !== 'admin') return res.status(403).json({ error: 'مسموح للمديرين فقط' });
-  next();
-}
-
 // What only an admin account can do, one by one. A full admin has all of them; an admin account can be given
 // fewer: its permissions then hold { admin_deny: [...] } with the powers taken away. (Everything else an admin
 // does - all the screens, the audit log, the options... - is not in this list.)
@@ -128,4 +123,4 @@ function requireModuleByPath(pathModuleMap) {
   };
 }
 
-module.exports = { refreshedToken, auth, adminOnly, adminPower, hasAdminPower, ADMIN_POWERS, requireModule, requireView, requireModuleByPath, hasPermission };
+module.exports = { refreshedToken, auth, adminPower, hasAdminPower, ADMIN_POWERS, requireModule, requireView, requireModuleByPath, hasPermission };

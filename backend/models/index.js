@@ -84,21 +84,6 @@ const FinancialYear = sequelize.define('FinancialYear', {
   is_closed: { type: DataTypes.BOOLEAN, defaultValue: false },
 });
 
-const SalesOrder = sequelize.define('SalesOrder', {
-  order_no: { type: DataTypes.STRING, allowNull: false, unique: true },
-  date: { type: DataTypes.DATEONLY, allowNull: false },
-  status: { type: DataTypes.ENUM('pending', 'delivered', 'cancelled'), defaultValue: 'pending' },
-  total: { type: DataTypes.DECIMAL(12, 2), defaultValue: 0 },
-});
-
-const SalesOrderItem = sequelize.define('SalesOrderItem', {
-  quantity: { type: DataTypes.DECIMAL(12, 2), allowNull: false },
-  weight: { type: DataTypes.DECIMAL(12, 2), defaultValue: 0 },
-  price: { type: DataTypes.DECIMAL(12, 2), allowNull: false },
-  tax_rate: { type: DataTypes.DECIMAL(5, 2), defaultValue: null, allowNull: true },
-  total: { type: DataTypes.DECIMAL(12, 2), defaultValue: 0 },
-});
-
 const DeliveryNote = sequelize.define('DeliveryNote', {
   note_no: { type: DataTypes.INTEGER, allowNull: false },
   date: { type: DataTypes.DATEONLY, allowNull: false },
@@ -121,8 +106,6 @@ const DeliveryNoteItem = sequelize.define('DeliveryNoteItem', {
   source_order_no: { type: DataTypes.STRING, defaultValue: '' },
   product_description: { type: DataTypes.STRING, defaultValue: '' },
 });
-
-const DeliveryNoteOrder = sequelize.define('DeliveryNoteOrder', {}, { timestamps: false });
 
 const SalesInvoice = sequelize.define('SalesInvoice', {
   approved_at: { type: DataTypes.DATE, allowNull: true },
@@ -323,20 +306,12 @@ Stock.belongsTo(Warehouse, { foreignKey: 'warehouse_id' });
 Item.hasMany(Stock, { foreignKey: 'item_id' });
 Warehouse.hasMany(Stock, { foreignKey: 'warehouse_id' });
 
-SalesOrder.belongsTo(Customer, { foreignKey: 'customer_id' });
-Customer.hasMany(SalesOrder, { foreignKey: 'customer_id' });
-SalesOrderItem.belongsTo(SalesOrder, { foreignKey: 'order_id', onDelete: 'CASCADE' });
-SalesOrderItem.belongsTo(Item, { foreignKey: 'item_id', onDelete: 'CASCADE' });
-SalesOrder.hasMany(SalesOrderItem, { foreignKey: 'order_id', as: 'items' });
-
 DeliveryNote.belongsTo(Customer, { foreignKey: 'customer_id' });
 Customer.hasMany(DeliveryNote, { foreignKey: 'customer_id' });
 DeliveryNote.belongsTo(Warehouse, { foreignKey: 'warehouse_id', allowNull: true });
 DeliveryNoteItem.belongsTo(DeliveryNote, { foreignKey: 'note_id', onDelete: 'CASCADE' });
 DeliveryNoteItem.belongsTo(Item, { foreignKey: 'item_id', onDelete: 'CASCADE' });
 DeliveryNote.hasMany(DeliveryNoteItem, { foreignKey: 'note_id', as: 'items' });
-DeliveryNote.belongsToMany(SalesOrder, { through: DeliveryNoteOrder, foreignKey: 'note_id' });
-SalesOrder.belongsToMany(DeliveryNote, { through: DeliveryNoteOrder, foreignKey: 'order_id' });
 
 SalesInvoice.belongsTo(Customer, { foreignKey: 'customer_id' });
 SalesInvoice.belongsTo(Employee, { foreignKey: 'employee_id', allowNull: true });
@@ -411,7 +386,7 @@ require('../utils/audit').registerAudit(sequelize);
 
 module.exports = {
   sequelize, User, Warehouse, Category, ItemType, Item, Stock, Customer, Supplier, Employee,
-  FinancialYear, SalesOrder, SalesOrderItem, DeliveryNote, DeliveryNoteItem, DeliveryNoteOrder,
+  FinancialYear, DeliveryNote, DeliveryNoteItem,
   SalesInvoice, SalesInvoiceItem, PurchaseInvoice, PurchaseInvoiceItem,
   PurchaseReturn, PurchaseReturnItem, SalesReturn, SalesReturnItem,
   CashReceipt, CashPayment, Check, Expense, OtherIncome, Counter,

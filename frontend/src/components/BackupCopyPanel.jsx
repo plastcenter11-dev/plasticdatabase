@@ -32,7 +32,7 @@ export default function BackupCopyPanel() {
       const r = await api.post('/backup/run');
       if (r.data.ok) toast.success('تمت النسخة الاحتياطية' + (info?.dir ? ' والنسخة الثانية' : ''));
       else toast.error('فشلت النسخة الاحتياطية — ' + (r.data.output || '').split('\n').pop());
-    } catch { toast.error('تعذّر تشغيل النسخة الاحتياطية'); }
+    } catch (err) { toast.error(err.response?.data?.error || 'تعذّر تشغيل النسخة الاحتياطية'); }
     setBusy(false);
     load();
   };

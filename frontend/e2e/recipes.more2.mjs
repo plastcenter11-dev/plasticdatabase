@@ -62,6 +62,34 @@ export const more2Recipes = [
       await sleep(4000);
       const again = (await c.api('GET', '/stock/items-stock')).find(r => r.item_id === item.id).warehouses.find(w => w.warehouse_id === c.w2.id);
       if (Number(again.weight) !== 100 || Number(again.quantity) !== 5) throw new Error('a second count should replace the balance: ' + JSON.stringify(again));
+
+      // stock that moves while the screen is open must survive the save: an untouched row is not sent at all,
+      // and a changed one is refused
+      const balance = async () => (await c.api('GET', '/stock/items-stock')).find(r => r.item_id === item.id).warehouses.find(w => w.warehouse_id === c.w2.id);
+      const issue = () => c.api('POST', '/stock/adjustments', { item_id: item.id, warehouse_id: c.w2.id, movement_type: 'صرف', date: c.today, quantity: 1, weight: 10 });
+      const open = async () => {
+        await goto(c.page, c.base, '/opening-inventory');
+        await field(c.page, 'المخزن', 'E2E مخزن 2');
+        await sleep(1500);
+      };
+      await open();
+      await issue();
+      await clickText(c.page, 'حفظ الجرد');
+      await sleep(3000);
+      if (Number((await balance()).weight) !== 90) throw new Error('saving with nothing changed erased the issue: ' + JSON.stringify(await balance()));
+      await open();
+      await issue();
+      await c.page.evaluate((code) => {
+        const tr = [...document.querySelectorAll('tbody tr')].find(r => r.textContent.includes(code));
+        const weight = tr.querySelectorAll('input[type="number"]')[1];
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(weight, '200');
+        weight.dispatchEvent(new Event('input', { bubbles: true }));
+      }, code);
+      await clickText(c.page, 'حفظ الجرد');
+      await sleep(3000);
+      if (Number((await balance()).weight) !== 80) throw new Error('a count typed over an old balance erased the issue: ' + JSON.stringify(await balance()));
+      const shown = await c.page.evaluate((code) => [...document.querySelectorAll('tbody tr')].find(r => r.textContent.includes(code)).querySelectorAll('input[type="number"]')[1].value, code);
+      if (Number(shown) !== 80) throw new Error('the refused row should show the new balance 80, shows ' + shown);
     },
   },
 

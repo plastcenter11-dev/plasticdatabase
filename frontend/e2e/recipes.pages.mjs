@@ -8,7 +8,7 @@ const ROUTES = [
   '/warehouse-transfers', '/item-assembly', '/reorder-level', '/warehouse-items', '/item-inquiry',
   '/delivery-notes', '/sales-invoices', '/sales-returns', '/purchase-invoices', '/purchase-returns',
   '/customers', '/suppliers', '/opening-balances', '/customer-credit-limits',
-  '/reports/customer-statement', '/reports/supplier-statement', '/reports/customers', '/reports/silent-customers', '/reports/rep-statements', '/reports/suppliers',
+  '/reports/statement', '/reports/customers', '/reports/silent-customers', '/reports/rep-statements', '/reports/suppliers',
   '/cash-receipts', '/cash-payments', '/checks', '/supplier-checks', '/reports/overdue-checks',
   '/expenses', '/other-income', '/reports/expenses', '/employees', '/warehouses',
   '/reports/item-movement', '/reports/reorder',
@@ -37,7 +37,7 @@ export const pageRecipes = [
   {
     name: 'كشف حساب عميل يعرض الحركات',
     run: async (c) => {
-      await goto(c.page, c.base, '/reports/customer-statement');
+      await goto(c.page, c.base, '/reports/statement');
       await c.page.evaluate(() => { document.querySelector('input.erp-select').focus(); });
       const select = await c.page.$('input.erp-select');
       await select.click(); await sleep(150); await select.type('E2E عميل', { delay: 15 }); await sleep(250); await c.page.keyboard.press('Enter');
@@ -52,7 +52,7 @@ export const pageRecipes = [
   {
     name: 'كشف حساب مورد يعرض الحركات',
     run: async (c) => {
-      await goto(c.page, c.base, '/reports/supplier-statement');
+      await goto(c.page, c.base, '/reports/statement');
       const select = await c.page.$('input.erp-select');
       await select.click(); await sleep(150); await select.type('E2E مورد', { delay: 15 }); await sleep(250); await c.page.keyboard.press('Enter');
       await sleep(1200);

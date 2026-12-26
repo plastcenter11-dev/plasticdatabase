@@ -92,6 +92,12 @@ try {
   Build-All
 
   Step '5/6 Start and check'
+  # Windows runs a task at priority 7 (below normal, low disk priority) unless told otherwise, and then the start
+  # takes many minutes on a busy machine after boot. Normal priority is 4. A failure here never fails the update.
+  try {
+    $task = Get-ScheduledTask -TaskName $taskName
+    if ($task.Settings.Priority -ne 4) { $task.Settings.Priority = 4; Set-ScheduledTask -InputObject $task | Out-Null; Write-Host '   the server task now runs at normal priority' }
+  } catch { Write-Host "   (the server task's priority could not be changed: $($_.Exception.Message))" -ForegroundColor Yellow }
   Start-ScheduledTask -TaskName $taskName
   if (-not (Wait-Server)) { throw 'The new version did not come up.' }
   Push-Location $backend; Native { & $node scripts\check_invariants.js }; $inv = $LASTEXITCODE; Pop-Location

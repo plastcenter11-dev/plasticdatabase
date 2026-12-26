@@ -39,6 +39,8 @@ export default function OpeningInventoryPage() {
         quantity: stockMap[item.id]?.qty ?? 0,
         weight: stockMap[item.id]?.weight ?? 0,
         cost_price: item.purchase_price || 0,
+        // what the screen saw: only rows changed from this are saved, and only if the balance is still this
+        was: { quantity: Number(stockMap[item.id]?.qty ?? 0), weight: Number(stockMap[item.id]?.weight ?? 0), cost: Number(item.purchase_price || 0) },
       })));
     }).catch(() => {});
   }, [warehouseId, items.length]);
@@ -47,12 +49,18 @@ export default function OpeningInventoryPage() {
     setRows(r => r.map((row, i) => i === idx ? { ...row, [field]: val } : row));
   };
 
+  const isChanged = (r) => Number(r.quantity || 0) !== r.was.quantity || Number(r.weight || 0) !== r.was.weight || Number(r.cost_price || 0) !== r.was.cost;
+
   const handleSave = async () => {
     if (!warehouseId) return toast.error('اختر المخزن');
+    const changed = rows.filter(isChanged);
+    if (changed.length === 0) return toast.info('لم تغيّر أي صنف، لا يوجد ما يُحفظ');
     setSaving(true);
     const today = todayStr();
-    let successCount = 0, errorCount = 0;
-    for (const row of rows) {
+    const after = {};   // item_id -> what its row must show from now on
+    const moved = [];
+    let saved = 0, failed = 0, reason = '';
+    for (const row of changed) {
       try {
         await api.post('/stock/adjustments', {
           item_id: row.item_id,
@@ -63,13 +71,28 @@ export default function OpeningInventoryPage() {
           movement_type: 'تعديل جرد',
           date: today,
           description: 'جرد أول المدة',
+          // refused if the balance is no longer what this screen loaded (a sale or purchase came in meanwhile)
+          expected_quantity: row.was.quantity,
+          expected_weight: row.was.weight,
         });
-        successCount++;
-      } catch { errorCount++; }
+        saved++;
+        after[row.item_id] = { was: { quantity: Number(row.quantity || 0), weight: Number(row.weight || 0), cost: Number(row.cost_price || 0) } };
+      } catch (err) {
+        const data = err.response?.data;
+        if (data?.code === 'STOCK_CHANGED') {
+          moved.push(row.name);
+          after[row.item_id] = { quantity: data.quantity, weight: data.weight, was: { ...row.was, quantity: data.quantity, weight: data.weight } };
+        } else {
+          failed++;
+          reason = data?.error || reason;
+        }
+      }
     }
+    setRows(list => list.map(row => (after[row.item_id] ? { ...row, ...after[row.item_id] } : row)));
     setSaving(false);
-    if (errorCount === 0) toast.success(`تم حفظ جرد ${successCount} صنف بنجاح`);
-    else toast.warning(`تم حفظ ${successCount} صنف، فشل ${errorCount}`);
+    if (moved.length) toast.warning(`رصيد الأصناف دي اتغيّر من وقت ما فتحت الشاشة، فما اتحفظتش: ${moved.join('، ')}. ظهر رصيدها الجديد، راجعها وأدخلها تاني`, { autoClose: false });
+    if (failed) toast.error(`تم حفظ ${saved} صنف، وفشل ${failed}${reason ? ': ' + reason : ''}`);
+    else if (saved) toast.success(`تم حفظ جرد ${saved} صنف بنجاح`);
   };
 
   // value is priced by weight (kg); the count is only the fallback for an item with no weight
@@ -95,14 +118,14 @@ export default function OpeningInventoryPage() {
       <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 flex items-start gap-3">
         <MdWarning size={22} className="text-amber-500 shrink-0 mt-0.5" />
         <div className="text-sm text-amber-800">
-          <strong>تنبيه:</strong> هذه الصفحة تستخدم <strong>تعديل جرد</strong> — كل حفظ يضبط العدد الحالية على القيمة المُدخلة. استخدمها مرة واحدة عند بدء النظام أو عند إجراء جرد فعلي.
+          <strong>تنبيه:</strong> هذه الصفحة تستخدم <strong>تعديل جرد</strong> — كل حفظ يضبط العدد الحالية على القيمة المُدخلة. استخدمها مرة واحدة عند بدء النظام أو عند إجراء جرد فعلي. بيتحفظ بس الأصناف اللي غيّرتها.
         </div>
       </div>
 
       <div className="bg-white rounded-xl shadow-sm p-4 flex flex-wrap gap-4 items-end">
         <div>
           <label className="form-label">المخزن</label>
-          <SearchableSelect className="erp-input" value={warehouseId} onChange={e => setWarehouseId(e.target.value)}>
+          <SearchableSelect className="erp-input" value={warehouseId} onChange={e => { setRows([]); setWarehouseId(e.target.value); }}>
             {warehouses.map(w => <option key={w.id} value={w.id}>{w.name}</option>)}
           </SearchableSelect>
         </div>

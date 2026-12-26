@@ -155,14 +155,13 @@ export default function Layout() {
   const [openMenu, setOpenMenu] = useState(null);
   // the shortcuts panel is always shown on wide screens; on a phone it is opened from a button
   const [showShortcuts, setShowShortcuts] = useState(false);
-  const { user, logout, isAdmin, hasPower, can } = useAuth();
+  const { user, logout, hasPower, can } = useAuth();
   const navigate = useNavigate();
 
   const handleLogout = () => { logout(); navigate('/login'); };
 
   const itemVisible = (item) => {
     if (item.power) return hasPower(item.power);
-    if (item.adminOnly) return isAdmin();
     if (!item.module) return true;
     return can(item.module, 'view');
   };

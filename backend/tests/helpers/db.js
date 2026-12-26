@@ -10,12 +10,13 @@ function assertTestDb() {
 
 async function syncDb() {
   assertTestDb();
+  // a test database made before the sales-order step was removed still has its tables, whose foreign keys block the drop
+  await sequelize.query('DROP TABLE IF EXISTS delivery_note_orders, sales_order_items, sales_orders');
   await sequelize.sync({ force: true });
 }
 
 const TABLES = [
-  'delivery_note_orders', 'delivery_note_items', 'delivery_notes',
-  'sales_order_items', 'sales_orders',
+  'delivery_note_items', 'delivery_notes',
   'sales_invoice_items', 'sales_invoices',
   'purchase_invoice_items', 'purchase_invoices',
   'sales_return_items', 'sales_returns',

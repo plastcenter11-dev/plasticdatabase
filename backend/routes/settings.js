@@ -10,7 +10,7 @@ const { dumpToFile, restoreDatabase } = require('../utils/dbDump');
 
 const upload = multer({ dest: os.tmpdir() });
 const { User, Employee, FinancialYear, OpeningBalance, Settings, Customer, Supplier, Stock,
-  Item, Category, ItemType, Warehouse, SalesOrder, SalesOrderItem, DeliveryNote, DeliveryNoteItem,
+  Item, Category, ItemType, Warehouse, DeliveryNote, DeliveryNoteItem,
   SalesInvoice, SalesInvoiceItem, PurchaseInvoice, PurchaseInvoiceItem,
   SalesReturn, SalesReturnItem, PurchaseReturn, PurchaseReturnItem,
   CashReceipt, CashPayment, Check, Expense, OtherIncome,
@@ -431,7 +431,7 @@ router.get('/backup', adminPower('backup'), async (req, res) => {
     const [
       users, employees, categories, warehouses, items,
       customers, suppliers, financialYears, openingBalances, settings,
-      salesOrders, salesOrderItems, deliveryNotes, deliveryNoteItems,
+      deliveryNotes, deliveryNoteItems,
       salesInvoices, salesInvoiceItems, purchaseInvoices, purchaseInvoiceItems,
       salesReturns, salesReturnItems, purchaseReturns, purchaseReturnItems,
       cashReceipts, cashPayments, checks, expenses, otherIncome,
@@ -441,7 +441,7 @@ router.get('/backup', adminPower('backup'), async (req, res) => {
       User.findAll(),
       safe(Employee), safe(Category), safe(Warehouse), safe(Item),
       safe(Customer), safe(Supplier), safe(FinancialYear), safe(OpeningBalance), Settings.findAll(),
-      safe(SalesOrder), safe(SalesOrderItem), safe(DeliveryNote), safe(DeliveryNoteItem),
+      safe(DeliveryNote), safe(DeliveryNoteItem),
       safe(SalesInvoice), safe(SalesInvoiceItem), safe(PurchaseInvoice), safe(PurchaseInvoiceItem),
       safe(SalesReturn), safe(SalesReturnItem), safe(PurchaseReturn), safe(PurchaseReturnItem),
       safe(CashReceipt), safe(CashPayment), safe(Check), safe(Expense), safe(OtherIncome),
@@ -455,7 +455,7 @@ router.get('/backup', adminPower('backup'), async (req, res) => {
       tables: {
         users, employees, categories, warehouses, items,
         customers, suppliers, financialYears, openingBalances, settings,
-        salesOrders, salesOrderItems, deliveryNotes, deliveryNoteItems,
+        deliveryNotes, deliveryNoteItems,
         salesInvoices, salesInvoiceItems, purchaseInvoices, purchaseInvoiceItems,
         salesReturns, salesReturnItems, purchaseReturns, purchaseReturnItems,
         cashReceipts, cashPayments, checks, expenses, otherIncome,

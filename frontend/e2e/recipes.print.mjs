@@ -89,7 +89,7 @@ export const printRecipes = [
   {
     name: 'طباعة كشف حساب عميل ومورد',
     run: async (c) => {
-      for (const [path, label, party] of [['/reports/customer-statement', 'العميل', 'E2E عميل'], ['/reports/supplier-statement', 'المورد', 'E2E مورد']]) {
+      for (const [path, label, party] of [['/reports/statement', 'العميل', 'E2E عميل'], ['/reports/statement', 'المورد', 'E2E مورد']]) {
         await goto(c.page, c.base, path);
         const select = await c.page.$('input.erp-select');
         await select.click(); await sleep(150); await select.type(party, { delay: 15 }); await sleep(250); await c.page.keyboard.press('Enter');

@@ -20,7 +20,7 @@ export default function CustomerCreditPage() {
       toast.success('تم تحديث حد الائتمان');
       setEditingId(null);
       load();
-    } catch { toast.error('خطأ في الحفظ'); }
+    } catch (err) { toast.error(err.response?.data?.error || 'خطأ في الحفظ'); }
   };
 
   const statusColor = (balance, limit) => {

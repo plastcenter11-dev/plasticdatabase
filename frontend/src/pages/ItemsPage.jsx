@@ -198,7 +198,7 @@ export default function ItemsPage() {
                       const r = await api.post('/categories', { name: name.trim() });
                       await loadData();
                       setForm(f => ({ ...f, category_id: String(r.data.id) }));
-                    } catch { toast.error('خطأ في إضافة القسم'); }
+                    } catch (err) { toast.error(err.response?.data?.error || 'خطأ في إضافة القسم'); }
                   }} className="erp-btn erp-btn-outline px-2 text-lg font-bold">+</button>
                 </div>
               </div>
@@ -218,7 +218,7 @@ export default function ItemsPage() {
                       const r = await api.post('/item-types', { name: name.trim() });
                       await loadData();
                       setForm(f => ({ ...f, type_id: String(r.data.id) }));
-                    } catch { toast.error('خطأ في إضافة النوع'); }
+                    } catch (err) { toast.error(err.response?.data?.error || 'خطأ في إضافة النوع'); }
                   }} className="erp-btn erp-btn-outline px-2 text-lg font-bold">+</button>
                 </div>
               </div>

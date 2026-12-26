@@ -84,7 +84,7 @@ Do-It 'register the task (starts with the machine, restarts every minute if it s
   Stop-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue
   $act  = New-ScheduledTaskAction -Execute 'cmd.exe' -Argument "/c `"`"$node`" server.js >> `"$logs\app.log`" 2>&1`"" -WorkingDirectory $backend
   $trig = New-ScheduledTaskTrigger -AtStartup
-  $set  = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit ([TimeSpan]::Zero) -RestartCount 999 -RestartInterval (New-TimeSpan -Minutes 1) -StartWhenAvailable
+  $set  = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit ([TimeSpan]::Zero) -RestartCount 999 -RestartInterval (New-TimeSpan -Minutes 1) -StartWhenAvailable -Priority 4
   $pri  = New-ScheduledTaskPrincipal -UserId 'SYSTEM' -LogonType ServiceAccount -RunLevel Highest
   Register-ScheduledTask -TaskName $taskName -Action $act -Trigger $trig -Settings $set -Principal $pri -Force | Out-Null
 }

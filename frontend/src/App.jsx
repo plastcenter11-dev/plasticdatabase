@@ -20,8 +20,6 @@ import OtherIncomePage from './pages/OtherIncomePage';
 import StockAdjustmentsPage from './pages/StockAdjustmentsPage';
 import WarehouseTransfersPage from './pages/WarehouseTransfersPage';
 import ItemAssemblyPage from './pages/ItemAssemblyPage';
-import CustomerStatementPage from './pages/CustomerStatementPage';
-import SupplierStatementPage from './pages/SupplierStatementPage';
 import SilentCustomersPage from './pages/SilentCustomersPage';
 import AccountStatementPage from './pages/AccountStatementPage';
 import CashDiscountsPage from './pages/CashDiscountsPage';
@@ -48,18 +46,6 @@ import ExpensesReportPage from './pages/ExpensesReportPage';
 import ReorderOrderPage from './pages/ReorderOrderPage';
 import NonStockItemsPage from './pages/NonStockItemsPage';
 import OpeningInventoryPage from './pages/OpeningInventoryPage';
-
-function Placeholder({ title }) {
-  return (
-    <div className="flex items-center justify-center h-64">
-      <div className="text-center">
-        <p className="text-2xl text-gray-300 mb-2">🚧</p>
-        <p className="text-gray-500 font-medium">{title}</p>
-        <p className="text-sm text-gray-400">قيد الإنشاء</p>
-      </div>
-    </div>
-  );
-}
 
 function ProtectedRoute({ children }) {
   const { user } = useAuth();
@@ -120,9 +106,6 @@ function AppRoutes() {
         <Route path="opening-balances" element={<ModuleRoute module="financial_years"><OpeningBalancesPage /></ModuleRoute>} />
         <Route path="customer-credit-limits" element={<ModuleRoute module="customers"><CustomerCreditPage /></ModuleRoute>} />
         <Route path="reports/statement" element={<AccountStatementPage />} />
-        <Route path="reports/customer-statement" element={<ModuleRoute module="customers"><CustomerStatementPage /></ModuleRoute>} />
-        <Route path="reports/customer-statement-summary" element={<ModuleRoute module="customers"><CustomerStatementPage /></ModuleRoute>} />
-        <Route path="reports/supplier-statement" element={<ModuleRoute module="suppliers"><SupplierStatementPage /></ModuleRoute>} />
         <Route path="reports/customers" element={<ModuleRoute module="customers"><CustomerSummaryPage /></ModuleRoute>} />
         <Route path="reports/rep-statements" element={<ModuleRoute module="customers"><RepStatementsPage /></ModuleRoute>} />
         <Route path="reports/silent-customers" element={<ModuleRoute module="customers"><SilentCustomersPage /></ModuleRoute>} />

@@ -18,7 +18,7 @@ export default function OverdueChecksPage() {
       await api.put(`/finance/checks/${id}`, { status: 'collected' });
       toast.success('تم تحديث حالة الشيك');
       load();
-    } catch { toast.error('خطأ'); }
+    } catch (err) { toast.error(err.response?.data?.error || 'خطأ'); }
   };
 
   const totalAmount = checks.reduce((s, c) => s + Number(c.amount), 0);

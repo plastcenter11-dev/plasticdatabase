@@ -1,6 +1,5 @@
 // The maintenance scripts in backend/scripts, run as the real programs they are (child processes) against the test
-// database: reset_password, check_invariants, daily, backup, verify_backup, recompute_purchase_cost,
-// recompute_item_prices (dry run) and repair_delivery_invoices.
+// database: reset_password, check_invariants, daily, backup, verify_backup and recompute_purchase_cost.
 // Backups go to a throw-away folder (PLASTICDB_BACKUP_DIR), never into the project's database/ folder.
 
 const fs = require('fs');
@@ -15,7 +14,7 @@ const models = require('../../models');
 const { syncDb, truncateAll } = require('../helpers/db');
 const { makeWarehouse, makeItem, makeCustomer, makeSupplier } = require('../helpers/fixtures');
 
-const { sequelize, User, Item, Stock, SalesInvoice, SalesInvoiceItem, DeliveryNote } = models;
+const { sequelize, User, Item, Stock } = models;
 const SECRET = process.env.JWT_SECRET || 'secret';
 jest.setTimeout(180000);
 
@@ -174,48 +173,5 @@ describe('cost and repair scripts: dry run writes nothing, --apply writes, a sec
     expect(await cost(never)).toBe(7);
 
     expect(out(run('recompute_purchase_cost.js', ['--apply']))).toMatch(/0 item\(s\) to change/);
-  });
-
-  test('recompute_item_prices: without --apply it only reports', async () => {
-    const a = await makeItem({ purchase_price: 0 });
-    await buy(a, 100, 20, '2026-03-10');
-    await Item.update({ purchase_price: 5 }, { where: { id: a.id } });
-    const r = run('recompute_item_prices.js');
-    expect(r.status).toBe(0);
-    expect(out(r)).toMatch(/dry run/);
-    expect(Number((await Item.findByPk(a.id)).purchase_price)).toBe(5);
-  });
-
-  test('repair_delivery_invoices: fixes only invoices made from a delivery note', async () => {
-    const item = await makeItem();
-    const mk = async () => {
-      const r = await post('/api/sales-invoices', { customer_id: customer.id, warehouse_id: w1.id, date: '2026-03-05', tax_rate: 0, items: [{ item_id: item.id, quantity: 1, weight: 10, price: 15 }] });
-      expect(r.status).toBe(201);
-      return r.body.id;
-    };
-    const fromNote = await mk();
-    const normal = await mk();
-    const note = await DeliveryNote.create({ note_no: 1, date: '2026-03-05', status: 'delivered', customer_id: customer.id, warehouse_id: w1.id });
-    // the old bug: header rate 14 although nothing was taxed, line total 171 = 150 + tax
-    await SalesInvoice.update({ delivery_note_id: note.id, tax_rate: 14 }, { where: { id: fromNote } });
-    await SalesInvoiceItem.update({ total: 171 }, { where: { invoice_id: fromNote } });
-    await SalesInvoiceItem.update({ total: 171 }, { where: { invoice_id: normal } });
-    const line = async (id) => Number((await SalesInvoiceItem.findOne({ where: { invoice_id: id } })).total);
-    const rate = async (id) => Number((await SalesInvoice.findByPk(id)).tax_rate);
-
-    const dry = run('repair_delivery_invoices.js');
-    expect(dry.status).toBe(0);
-    expect(out(dry)).toMatch(/line 171 -> 150; tax rate 14 -> 0/);
-    expect(out(dry)).toMatch(/1 invoice\(s\) would change/);
-    expect(await line(fromNote)).toBe(171);
-    expect(await rate(fromNote)).toBe(14);
-
-    const applied = run('repair_delivery_invoices.js', ['--apply']);
-    expect(out(applied)).toMatch(/Repaired 1 invoice/);
-    expect(await line(fromNote)).toBe(150);
-    expect(await rate(fromNote)).toBe(0);
-    expect(await line(normal)).toBe(171);                          // not from a delivery note: left alone
-
-    expect(out(run('repair_delivery_invoices.js'))).toMatch(/Nothing to repair/);
   });
 });

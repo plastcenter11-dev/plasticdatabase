@@ -1,6 +1,6 @@
 // Group 3 of the gaps found on 2026-12-14: the settings / admin screens no recipe opened before.
 //   the audit log, the integrity check, the wipe screen's password guard, an admin's removable powers on the users
-//   screen, and the two statement screens (the merged «كشف حساب» and the customer statement summary).
+//   screen, and the two statement screens (the merged «كشف حساب» and its customer statement over a chosen date range).
 // Record protection and unlocking are covered in recipes.options.mjs.
 
 import { goto, clickText, field, save, sleep, eventually } from './lib.mjs';
@@ -120,8 +120,6 @@ export const group3Recipes = [
       await eventually(async () => (await pageText(c.page)).includes('الرصيد النهائي'), 'the merged statement did not show the customer');
       if (!(await pageText(c.page)).includes('فاتورة')) throw new Error('the merged statement lists no invoice for a customer with invoices');
 
-      await goto(c.page, c.base, '/reports/customer-statement-summary');
-      await field(c.page, 'العميل', customer.name);
       await field(c.page, 'من', '2000-01-01');
       await eventually(async () => (await pageText(c.page)).includes('الرصيد النهائي'), 'the customer statement did not show');
       // over all dates the final balance is the customer's balance

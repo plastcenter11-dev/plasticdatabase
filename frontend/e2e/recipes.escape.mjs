@@ -56,8 +56,8 @@ export async function printAll(c, d) {
   }, `${d.tag} زبون`));
   await goto(c.page, c.base, '/sales-returns'); await add('sales return', rowPrint(c, `${d.tag} زبون`));
   await goto(c.page, c.base, '/purchase-returns'); await add('purchase return', rowPrint(c, `${d.tag} مورد`));
-  await goto(c.page, c.base, '/reports/customer-statement'); await pick(`${d.tag} زبون`); await add('customer statement', button);
-  await goto(c.page, c.base, '/reports/supplier-statement'); await pick(`${d.tag} مورد`); await add('supplier statement', button);
+  await goto(c.page, c.base, '/reports/statement'); await pick(`${d.tag} زبون`); await add('customer statement', button);
+  await goto(c.page, c.base, '/reports/statement'); await pick(`${d.tag} مورد`); await add('supplier statement', button);
   await goto(c.page, c.base, '/reports/rep-statements'); await pick(`${d.tag} مندوب`); await add('rep statements', button);
   for (const [name, path] of [['expenses report', '/reports/expenses'], ['overdue checks', '/reports/overdue-checks'], ['reorder order', '/reorder-level'], ['warehouse items', '/warehouse-items']]) {
     await goto(c.page, c.base, path); await sleep(500); await add(name, button);
