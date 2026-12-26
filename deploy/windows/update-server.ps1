@@ -59,6 +59,14 @@ Step '1/6 Is the code folder clean?'
 $dirty = (& git.exe -C $root status --porcelain) | Where-Object { $_ -notmatch '^\?\?' }
 if ($dirty) { Write-Host ($dirty -join "`n"); throw 'There are uncommitted changes in the code folder. Commit or discard them first; an update must not overwrite work.' }
 $before = (& git.exe -C $root rev-parse HEAD).Trim()
+# Git tidies its own files after a download. When one of them is open in another program it stops the update to ask
+# "Should I try again? (y/n)". The tidying is switched off in this folder (remembered for the next download too), and
+# any such question is answered "no" by itself.
+$env:GIT_ASK_YESNO = 'false'
+if (-not $DryRun) {
+  Native { & git.exe -C $root config gc.auto 0 }
+  Native { & git.exe -C $root config maintenance.auto false }
+}
 Run-Git fetch origin $Branch
 $after = (& git.exe -C $root rev-parse "origin/$Branch").Trim()
 Write-Host "   running : $before`n   newest  : $after"

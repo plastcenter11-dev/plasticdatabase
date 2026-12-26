@@ -1,5 +1,6 @@
 $ErrorActionPreference = 'Stop'
 $env:GIT_TERMINAL_PROMPT = '0'
+$env:GIT_ASK_YESNO = 'false'   # git's "a file is in use, try again? (y/n)" is answered "no" instead of waiting for someone
 $Host.UI.RawUI.WindowTitle = 'PlasticDB update - RUNNING, do not close'
 
 # native programs write progress to the error stream; judge them by their exit code only
